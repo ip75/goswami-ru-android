@@ -1,0 +1,71 @@
+package su.bvgm.grpc
+
+import android.util.Log
+import io.grpc.ManagedChannel
+import io.grpc.ManagedChannelBuilder
+import io.grpc.StatusException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import su.bvgm.Collection
+import su.bvgm.ID
+import su.bvgm.MediaFilter
+import su.bvgm.MediaItem
+import su.bvgm.MediaServiceGrpcKt
+import java.util.concurrent.TimeUnit
+
+class GrpcClient(host: String, port: Int, useTls: Boolean) {
+
+    private val channel: ManagedChannel = if (useTls) {
+        ManagedChannelBuilder.forAddress(host, port)
+            .useTransportSecurity()
+            .build()
+    } else {
+        ManagedChannelBuilder.forAddress(host, port)
+            .usePlaintext()
+            .build()
+    }
+
+    private val stub = MediaServiceGrpcKt.MediaServiceCoroutineStub(channel)
+
+    fun getMediaListByFilter(filter: MediaFilter): Flow<MediaItem> = flow {
+        try {
+            stub.getMediaListByFilter(filter).collect { emit(it) }
+        } catch (e: Exception) {
+            logError("getMediaListByFilter", e)
+        }
+    }.flowOn(Dispatchers.IO)
+
+    fun getCollections(id: Long): Flow<Collection> = flow {
+        try {
+            stub.getCollections(ID.newBuilder().setID(id).build()).collect { emit(it) }
+        } catch (e: Exception) {
+            logError("getCollections", e)
+        }
+    }.flowOn(Dispatchers.IO)
+
+    fun getCollectionMedia(collectionId: Long): Flow<MediaItem> = flow {
+        try {
+            stub.getCollectionMedia(ID.newBuilder().setID(collectionId).build()).collect { emit(it) }
+        } catch (e: Exception) {
+            logError("getCollectionMedia", e)
+        }
+    }.flowOn(Dispatchers.IO)
+
+    fun shutdown() {
+        channel.shutdown().awaitTermination(5, TimeUnit.SECONDS)
+    }
+
+    private fun logError(method: String, e: Exception) {
+        val status = if (e is StatusException) " [${e.status.code}: ${e.status.description}]" else ""
+        Log.e("GrpcClient", "$method error$status: ${e.message}")
+        var cause: Throwable? = e.cause
+        var depth = 0
+        while (cause != null && depth < 5) {
+            Log.e("GrpcClient", "  cause[$depth]: ${cause.javaClass.simpleName}: ${cause.message}")
+            cause = cause.cause
+            depth++
+        }
+    }
+}

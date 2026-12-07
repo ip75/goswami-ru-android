@@ -1,0 +1,210 @@
+syntax = "proto3";
+
+package media.v1;
+
+// and there are more options. available in google/protobuf/descriptor.proto
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "gitlab.com/bvgm/media-server/api/proto";
+option java_multiple_files = true;
+// package to use for generated java classses
+option java_package = "su.bvgm";
+
+service MediaService {
+  rpc GetMediaListByFilter(MediaFilter) returns (stream MediaItem) {}
+  rpc GetCollections(ID) returns (stream Collection) {}
+  rpc GetCollectionMedia(ID) returns (stream MediaItem) {}
+}
+
+message ID {
+  uint64 ID = 1;
+}
+
+message Collection {
+  uint64 ID = 10;
+  string short_name = 20;
+  string full_name = 30;
+  string annotation = 40;
+  CollectionSource source = 50;
+  string image_base64 = 60;
+  Category category = 70;
+  Scripture scripture = 80;
+  uint32 canto = 90;
+  uint32 chapter = 100;
+  uint32 verse = 110;
+  google.protobuf.Timestamp date_from = 120;
+  google.protobuf.Timestamp date_to = 130;
+  Language language = 140;
+  OrderBy orderby = 150;
+  Direction direction = 160;
+  bool new = 170;
+  bool visible = 180;
+  Location location = 190;
+  uint32 order_number = 200;
+  bool is_show_detail = 210;
+}
+
+enum CollectionSource {
+  lecture = 0;
+  collection = 1;
+  filter = 2;
+}
+
+enum OrderBy {
+  none = 0;
+  verse = 1;
+  date = 2;
+  canto = 3;
+  chapter = 4;
+}
+
+enum Direction {
+  ASC = 0;
+  DESC = 1;
+}
+
+message MediaFilter {
+  MediaType type = 10;
+  string title = 20;
+  uint32 page_number = 30;
+  uint32 page_size = 40;
+  uint64 collection_id = 50;
+  uint64 scripture_id = 60;
+  repeated uint64 tags = 70;
+  uint64 category_id = 80;
+  int32 language_id = 90;
+  uint64 location_id = 100;
+  repeated uint32 chapters = 110;
+  repeated uint32 cantos = 120;
+  repeated uint32 verses = 130;
+  google.protobuf.Timestamp date_from = 140;
+  google.protobuf.Timestamp date_to = 150;
+  bool with_video = 160;
+  bool with_transcript = 170;
+  OrderBy order_by = 180;
+  Direction direction = 190;
+}
+
+message MediaItem {
+  uint64 ID = 10;
+  MediaType type = 20;
+  string title = 30;
+  string teaser = 40;
+  string jira_ref = 50;
+  string description = 60;
+  google.protobuf.Timestamp occurrence_date = 70;
+  google.protobuf.Timestamp issue_date = 80;
+  Category category = 90;
+  string image_base64 = 100;
+  string file_url = 110;
+  string alias_url = 120;
+  Location location = 130;
+  bool visible = 140;
+  google.protobuf.Duration duration = 150;
+  int64 size = 160;
+  Language language = 170;
+  string cover = 180;
+  Transcript transcript = 190;
+  repeated MediaScripture scriptures = 200;
+  repeated MediaAttribute attributes = 210;
+  repeated Tag tags = 220;
+}
+
+message Category {
+  uint64 id = 1;
+  string name = 2;
+}
+
+message Transcript {
+  uint64 id = 1;
+  google.protobuf.Timestamp published = 2;
+  string html = 3;
+}
+
+message Location {
+  uint64 id = 1;
+  string name = 2;
+}
+
+enum Language {
+  RUS = 0;
+  ENG = 1;
+}
+
+enum MediaAttributeType {
+  video = 0;
+  image = 1;
+}
+
+enum MediaType {
+  audio = 0;
+  book = 1;
+  article = 2;
+}
+
+message MediaScripture {
+  uint64 id = 10;
+  string name = 20;
+  string description = 30;
+  int32 canto = 40;
+  int32 chapter = 50;
+  int32 verse = 60;
+}
+
+message Scripture {
+  uint64 id = 1;
+  string name = 2;
+  string description = 3;
+  string expression = 4;
+}
+
+message MediaAttribute {
+  uint64 ID = 1;
+  MediaAttributeType type = 2;
+  string value = 3;
+}
+
+message Tag {
+  uint64 ID = 1;
+  string name = 2;
+}
+
+service UserService {
+  rpc LogIn(Credentials) returns (Token) {}
+  rpc RegisterUser(User) returns (User) {}
+  rpc AddMediaToHistory(ID) returns (google.protobuf.BoolValue) {}
+  rpc GetUserHistory(Token) returns (stream MediaItem) {}
+  rpc DeleteUser(User) returns (google.protobuf.BoolValue) {}
+}
+
+message User {
+  string username = 10;
+  string password = 20;
+  string email = 30;
+  bool is_active = 40;
+  google.protobuf.Timestamp birth_date = 50;
+  string city = 60;
+  bool subscribed = 70;
+  bytes avatar = 80;
+  repeated Role roles = 90;
+  repeated Collection collections = 100;
+}
+
+message Role {
+  uint64 ID = 1;
+  string name = 2;
+  string code = 3;
+  string description = 4;
+}
+
+message Credentials {
+  string user = 1;
+  string password = 2;
+}
+
+message Token {
+  bytes token = 1;
+}

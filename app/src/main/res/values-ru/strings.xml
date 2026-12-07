@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BVGM.SU</string>
+    <string name="app_subtitle">Аудио плеер</string>
+    <string name="site_name">goswami.ru</string>
+    <string name="app_version">Версия %s</string>
+    <string name="about_description">Медиаплеер для прослушивания лекций и коллекций с сервера bvgm.su</string>
+
+    <!-- Navigation -->
+    <string name="favourites">Избранное</string>
+    <string name="queue">Очередь</string>
+    <string name="settings">Настройки</string>
+    <string name="about">О программе</string>
+    <string name="track_notes">Заметки к трекам</string>
+
+    <!-- Player -->
+    <string name="no_track_selected">Трек не выбран</string>
+    <string name="no_track_playing">Нет воспроизводимого трека</string>
+    <string name="play_pause">Воспроизвести/Пауза</string>
+    <string name="skip_back">Назад 15 сек</string>
+    <string name="skip_forward">Вперёд 15 сек</string>
+    <string name="add_note">+ Заметка</string>
+    <string name="playing">Воспроизводится: %s</string>
+
+    <!-- Search -->
+    <string name="search_hint">Поиск…</string>
+    <string name="search">Поиск</string>
+    <string name="search_results_for">Результаты: %s</string>
+    <string name="no_results">Ничего не найдено</string>
+    <string name="search_title">Название</string>
+    <string name="search_collection">Коллекция</string>
+    <string name="search_tags">Теги (ID через запятую)</string>
+    <string name="search_date_from">Дата от</string>
+    <string name="search_date_to">Дата до</string>
+    <string name="search_with_video">Только с видео</string>
+    <string name="search_order_by">Сортировка</string>
+    <string name="search_direction">Порядок</string>
+    <string name="search_apply">Найти</string>
+    <string name="search_any">Любая</string>
+    <string name="order_none">Без сортировки</string>
+    <string name="order_verse">По стиху</string>
+    <string name="order_date">По дате</string>
+    <string name="order_canto">По песне</string>
+    <string name="order_chapter">По главе</string>
+    <string name="dir_asc">По возрастанию</string>
+    <string name="dir_desc">По убыванию</string>
+
+    <!-- Context menus -->
+    <string name="add_to_favourites">Добавить в Избранное</string>
+    <string name="add_to_queue">Добавить в Очередь</string>
+    <string name="remove">Удалить</string>
+    <string name="remove_from_favourites">Удалить из Избранного</string>
+    <string name="added_to_favourites">Добавлено в Избранное</string>
+    <string name="added_to_queue">Добавлено в Очередь</string>
+    <string name="removed_from_queue">Удалено из Очереди</string>
+    <string name="collection">Коллекция</string>
+    <string name="list_empty">Список пуст</string>
+
+    <!-- Settings -->
+    <string name="server_settings">Параметры сервера</string>
+    <string name="server_host">Хост сервера</string>
+    <string name="server_port">Порт</string>
+    <string name="use_tls">Использовать TLS</string>
+    <string name="download_path">Путь для загрузки файлов</string>
+    <string name="choose_path">Выбрать папку</string>
+    <string name="path_changed_files_moved">Путь изменён, файлы перемещены</string>
+    <string name="settings_saved">Настройки сохранены</string>
+    <string name="save">Сохранить</string>
+    <string name="language">Язык</string>
+    <string name="lang_system">Системный</string>
+    <string name="lang_ru">Русский</string>
+    <string name="lang_en">English</string>
+
+    <!-- Notes -->
+    <string name="note_hint">Введите заметку…</string>
+    <string name="add_note_at">Заметка в %s</string>
+    <string name="note_saved">Заметка сохранена</string>
+    <string name="cancel">Отмена</string>
+    <string name="delete">Удалить</string>
+    <string name="delete_note_confirm">Удалить эту заметку?</string>
+    <string name="edit_note">Редактировать заметку</string>
+    <string name="no_notes">Нет заметок</string>
+    <string name="export">Экспорт</string>
+    <string name="import_notes">Импорт</string>
+    <string name="export_ok">Экспортировано: %d заметок</string>
+    <string name="import_ok">Импортировано: %d заметок</string>
+    <string name="import_error">Ошибка импорта: %s</string>
+</resources>
+
+
+

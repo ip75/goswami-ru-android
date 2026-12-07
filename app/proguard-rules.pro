@@ -1,0 +1,5 @@
+-keep class su.bvgm.** { *; }
+-keep class io.grpc.** { *; }
+-keep class com.google.protobuf.** { *; }
+-dontwarn io.grpc.**
+-dontwarn com.google.protobuf.**
