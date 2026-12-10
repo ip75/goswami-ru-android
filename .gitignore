@@ -17,6 +17,7 @@ Thumbs.db
 
 # Generated / dumps
 *.hprof
+errors.log
 
 # Tooling
 .opencode/
