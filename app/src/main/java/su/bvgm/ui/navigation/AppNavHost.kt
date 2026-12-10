@@ -96,7 +96,8 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                                 NoteDialogFragment.newInstance(
                                     mediaId,
                                     playerState.currentTitle,
-                                    playerVM.currentPosition()
+                                    // Note position = the time currently shown in the player.
+                                    posMs
                                 ).show(
                                     (activity as FragmentActivity).supportFragmentManager,
                                     "note"

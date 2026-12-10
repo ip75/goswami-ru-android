@@ -85,7 +85,9 @@ Do not invent artist/album/genre. The search form maps to the real filter fields
 
 ### Playback (HTTP)
 
-- Audio stream endpoint is `https://bvgm.su/audio/{ID}` (where `{ID}` is `MediaItem.ID`). `http.ServeContent` handles Range/seeking. HTTP auth is currently not required.
+- Audio stream endpoint is `https://bvgm.su/audio/{ID}` (where `{ID}` is `MediaItem.ID`). `http.ServeContent` handles Range/seeking. HTTP auth is currently not required. **The URL is built from the ID alone.**
+- `MediaItem.file_url` is **not a URL** despite the name: the field is legacy-named (it used to carry a URL, the code changed, the name did not). The server now stores and returns only a bare file name (one path segment). Never hand it to ExoPlayer and never join it with the base URL. The server resolves the real path itself: `{MediaPath}/{type}/{yyyy}/{month}/{file_url}`, from the ID. Because old rows and other consumers may still hold URL-shaped values, keep the tolerance: if the value starts with `http://` or `https://`, use it as is; otherwise build `{base}/audio/{ID}`.
+- `GET /audio/{ID}` returns `404` for a non-numeric or unknown ID, and for a media item without `occurrence_date`. Treat `404` as a per-track error state ("track unavailable"), not as a retryable network failure.
 - Take duration from `MediaItem.duration` (VBR MP3 durations are unreliable) and pass it into Media3 metadata. Title, cover, and description feed the notification and lock-screen metadata.
 
 ## Media3 checklist
@@ -149,14 +151,15 @@ Before reporting a task as finished, run:
 - **Audio Note Entity Structure:** Each note belongs to a specific audio track and consists of:
   - `number` (Int — sequential or user-defined display number).
   - `color` (Int/Long — ARGB color code for the sticker UI).
-  - `audioPosition` (Long — timestamp in the audio track where the note was created).
+  - `audioPosition` (Long — timestamp in the audio track where the note was created, taken from the player's current position at that moment).
   - `text` (String — the content of the note).
 
 ### 3. MainActivity Audio Notes (Sticker Bookmarks UI)
 - **Layout & Positioning:** A scrollable vertical list of colored sticker bookmarks pinned to the right side of the **cover artwork only** (`Alignment.CenterEnd` inside the cover's `Box`, height limited to the cover), representing the notes for the currently active track. The rest of the player (title, seek bar, timings, transport buttons, `+ Note`) always spans the **full screen width**, whether stickers exist or not — stickers must never narrow or shift them.
 - **Ordering:** Stickers are always sorted by `audioPosition` ascending, independent of the stored `number`.
+- **Creation time:** A new note is stamped with the player's current position — the time shown next to the seek bar — at the moment `+ Note` is pressed. The sticker then shows exactly that time.
 - **Non-Intrusive Collapsed State:** In their default collapsed state, stickers display **only the note's time from the start of the audio**, formatted `h:mm:ss` (hours always present, e.g. `0:03:15`), and must **never overlap or obstruct** player controls or other interactive UI elements on `MainActivity`. The stored `number` is kept as data but is not shown.
-- **Expanded / Detail View:** Tapping a sticker opens a note card/popup styled in the **same color** as the selected sticker, displaying:
+- **Expanded / Detail View:** Tapping a sticker opens a note card/popup styled in the **same color** as the selected sticker, its caption at the top showing **the same `h:mm:ss` time as the sticker**, and displaying:
   - The formatted timestamp (`audioPosition`) and the full `text` of the note.
   - **Play from timestamp** button (play icon — seeks the active audio player to the note's saved `audioPosition` and starts playback).
   - **Copy** button (copy icon — copies the note text to the system clipboard).

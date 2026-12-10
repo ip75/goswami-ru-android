@@ -2,11 +2,13 @@ package su.bvgm.player
 
 import android.content.ComponentName
 import android.content.Context
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -68,6 +70,12 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
                 else -> {}
             }
         }
+        override fun onPlayerError(error: PlaybackException) {
+            val uri = controller?.currentMediaItem?.localConfiguration?.uri
+            Log.e(TAG, "Player error: mediaId=${_state.value.currentMediaId} uri=$uri " +
+                "code=${error.errorCode} name=${error.errorCodeName}", error)
+            _state.value = _state.value.copy(error = error.errorCodeName)
+        }
     }
 
     fun connectController(context: Context) {
@@ -113,6 +121,7 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
         durationMs: Long = 0
     ) {
         val playUri = if (localPath.isNotEmpty()) "file://$localPath" else url
+        Log.d(TAG, "playUrl: mediaId=$mediaId url='$url' localPath='$localPath' -> playUri=$playUri startMs=$startMs autoplay=$autoplay")
         val item = MediaItem.Builder()
             .setUri(playUri)
             .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
@@ -255,5 +264,9 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
             @Suppress("UNCHECKED_CAST")
             return PlayerViewModel(repo) as T
         }
+    }
+
+    private companion object {
+        const val TAG = "BvgmTrace"
     }
 }

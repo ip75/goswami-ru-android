@@ -406,7 +406,7 @@ fun NoteCardDialog(
         containerColor = bg,
         titleContentColor = contentColor,
         textContentColor = contentColor,
-        title = { Text(text = formatMs(note.audioPosition), fontWeight = FontWeight.Bold) },
+        title = { Text(text = formatHms(note.audioPosition), fontWeight = FontWeight.Bold) },
         text = {
             Column {
                 Text(text = note.text, style = MaterialTheme.typography.bodyMedium, color = contentColor)
