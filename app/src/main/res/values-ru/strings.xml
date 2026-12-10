@@ -7,6 +7,7 @@
     <string name="about_description">Медиаплеер для прослушивания лекций и коллекций с сервера bvgm.su</string>
 
     <!-- Navigation -->
+    <string name="back">Назад</string>
     <string name="favourites">Избранное</string>
     <string name="queue">Очередь</string>
     <string name="settings">Настройки</string>
@@ -27,6 +28,7 @@
     <string name="search">Поиск</string>
     <string name="search_results_for">Результаты: %s</string>
     <string name="no_results">Ничего не найдено</string>
+    <string name="search_filters_toggle">Фильтры поиска</string>
     <string name="search_title">Название</string>
     <string name="search_collection">Коллекция</string>
     <string name="search_tags">Теги (ID через запятую)</string>
@@ -48,6 +50,7 @@
     <!-- Context menus -->
     <string name="add_to_favourites">Добавить в Избранное</string>
     <string name="add_to_queue">Добавить в Очередь</string>
+    <string name="play">Воспроизвести</string>
     <string name="remove">Удалить</string>
     <string name="remove_from_favourites">Удалить из Избранного</string>
     <string name="added_to_favourites">Добавлено в Избранное</string>
@@ -85,7 +88,16 @@
     <string name="export_ok">Экспортировано: %d заметок</string>
     <string name="import_ok">Импортировано: %d заметок</string>
     <string name="import_error">Ошибка импорта: %s</string>
+    <string name="play_from_timestamp">Играть отсюда</string>
+    <string name="note_copy">Копировать</string>
+    <string name="note_copied">Заметка скопирована</string>
+    <string name="note_edit">Редактировать</string>
+    <string name="note_number">Номер</string>
+    <string name="note_color">Цвет</string>
+    <string name="note_text">Текст</string>
+    <string name="close">Закрыть</string>
 </resources>
+
 
 
 

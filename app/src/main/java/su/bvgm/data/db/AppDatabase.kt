@@ -12,7 +12,7 @@ import androidx.room.RoomDatabase
         TrackNoteEntity::class,
         SettingsEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -32,7 +32,9 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "bvgm_database"
                 )
-                    .fallbackToDestructiveMigration()
+                    // true = drop all tables on missing migration (Room-recommended);
+                    // parameter is dropAllTables since Room 2.7, not fromMigration
+                    .fallbackToDestructiveMigration(true)
                     .build()
                     .also { INSTANCE = it }
             }

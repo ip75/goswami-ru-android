@@ -29,27 +29,33 @@ class GrpcClient(host: String, port: Int, useTls: Boolean) {
 
     private val stub = MediaServiceGrpcKt.MediaServiceCoroutineStub(channel)
 
+    private fun call(): MediaServiceGrpcKt.MediaServiceCoroutineStub =
+        stub.withDeadlineAfter(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+
     fun getMediaListByFilter(filter: MediaFilter): Flow<MediaItem> = flow {
         try {
-            stub.getMediaListByFilter(filter).collect { emit(it) }
+            call().getMediaListByFilter(filter).collect { emit(it) }
         } catch (e: Exception) {
             logError("getMediaListByFilter", e)
+            throw e
         }
     }.flowOn(Dispatchers.IO)
 
     fun getCollections(id: Long): Flow<Collection> = flow {
         try {
-            stub.getCollections(ID.newBuilder().setID(id).build()).collect { emit(it) }
+            call().getCollections(ID.newBuilder().setID(id).build()).collect { emit(it) }
         } catch (e: Exception) {
             logError("getCollections", e)
+            throw e
         }
     }.flowOn(Dispatchers.IO)
 
     fun getCollectionMedia(collectionId: Long): Flow<MediaItem> = flow {
         try {
-            stub.getCollectionMedia(ID.newBuilder().setID(collectionId).build()).collect { emit(it) }
+            call().getCollectionMedia(ID.newBuilder().setID(collectionId).build()).collect { emit(it) }
         } catch (e: Exception) {
             logError("getCollectionMedia", e)
+            throw e
         }
     }.flowOn(Dispatchers.IO)
 
@@ -67,5 +73,9 @@ class GrpcClient(host: String, port: Int, useTls: Boolean) {
             cause = cause.cause
             depth++
         }
+    }
+
+    private companion object {
+        const val CALL_TIMEOUT_SECONDS = 15L
     }
 }

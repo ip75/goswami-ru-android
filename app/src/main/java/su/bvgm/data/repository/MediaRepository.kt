@@ -117,40 +117,30 @@ class MediaRepository(private val context: Context) {
 
     fun searchMedia(filter: MediaFilter): Flow<SearchResultItem.AudioFile> {
         return flow {
-            try {
-                val client = getGrpcSync()
-                client.getMediaListByFilter(filter).collect { unit ->
-                    emit(SearchResultItem.AudioFile(
-                        id = unit.id,
-                        title = unit.title,
-                        teaser = unit.teaser,
-                        fileUrl = unit.fileUrl,
-                        localPath = localPathForUrl(unit.fileUrl),
-                        imageBase64 = unit.imageBase64,
-                        durationMs = unit.duration?.seconds?.times(1000) ?: 0
-                    ))
-                }
-            } catch (e: Exception) {
-                Log.e("Repo", "searchMedia error: ${e.message}")
+            getGrpcSync().getMediaListByFilter(filter).collect { unit ->
+                emit(SearchResultItem.AudioFile(
+                    id = unit.id,
+                    title = unit.title,
+                    teaser = unit.teaser,
+                    fileUrl = audioUrl(unit.id, unit.fileUrl),
+                    localPath = localPathForUrl(unit.fileUrl),
+                    imageBase64 = unit.imageBase64,
+                    durationMs = unit.duration?.seconds?.times(1000) ?: 0
+                ))
             }
         }.flowOn(Dispatchers.IO)
     }
 
     fun searchCollections(id: Long): Flow<SearchResultItem.AudioCollection> {
         return flow {
-            try {
-                val client = getGrpcSync()
-                client.getCollections(id).collect { col ->
-                    emit(SearchResultItem.AudioCollection(
-                        id = col.id,
-                        shortName = col.shortName,
-                        fullName = col.fullName,
-                        annotation = col.annotation,
-                        imageBase64 = col.imageBase64
-                    ))
-                }
-            } catch (e: Exception) {
-                Log.e("Repo", "searchCollections error: ${e.message}")
+            getGrpcSync().getCollections(id).collect { col ->
+                emit(SearchResultItem.AudioCollection(
+                    id = col.id,
+                    shortName = col.shortName,
+                    fullName = col.fullName,
+                    annotation = col.annotation,
+                    imageBase64 = col.imageBase64
+                ))
             }
         }.flowOn(Dispatchers.IO)
     }
@@ -190,8 +180,12 @@ class MediaRepository(private val context: Context) {
             }
         }
 
-    private fun localPathForUrl(url: String): String {
-        if (url.isEmpty()) return ""
+    // The server returns a bare file name; audio is streamed from the fixed HTTP endpoint.
+    private fun audioUrl(id: Long, raw: String): String =
+        if (raw.startsWith("http://") || raw.startsWith("https://")) raw
+        else "https://bvgm.su/audio/$id"
+
+    private fun localPathForUrl(url: String): String {        if (url.isEmpty()) return ""
         val settings = runBlocking { getSettings() }
         val fileName = url.substringAfterLast("/").substringBefore("?")
         val file = File(settings.downloadPath, fileName)
@@ -238,6 +232,39 @@ class MediaRepository(private val context: Context) {
 
     fun getQueue(): Flow<List<QueueEntity>> = queueDao.getAll()
 
+    suspend fun getQueueOnce(): List<QueueEntity> = withContext(Dispatchers.IO) { queueDao.getAllOnce() }
+
+    // Upsert (REPLACE keeps ids) so observers of the Flow see the new order.
+    private suspend fun reassignQueuePositions(target: QueueEntity, all: List<QueueEntity>) {
+        val reordered = listOf(target.copy(position = 0)) +
+            all.filter { it.id != target.id }.mapIndexed { i, it -> it.copy(position = i + 1) }
+        reordered.forEach { queueDao.insert(it) }
+    }
+
+    suspend fun promoteQueueItemToTop(id: Long): QueueEntity? = withContext(Dispatchers.IO) {
+        val all = queueDao.getAllOnce()
+        val target = all.find { it.id == id } ?: return@withContext null
+        if (all.firstOrNull()?.id == id) return@withContext target
+        reassignQueuePositions(target, all)
+        target.copy(position = 0)
+    }
+
+    suspend fun playFavouriteNow(fav: FavouriteEntity): QueueEntity = withContext(Dispatchers.IO) {
+        val all = queueDao.getAllOnce()
+        val existing = all.find { it.mediaId == fav.mediaId && it.isCollection == fav.isCollection }
+        val target = existing?.copy(
+            position = 0,
+            lastPositionMs = if (existing.lastPositionMs > 0) existing.lastPositionMs else fav.lastPositionMs
+        ) ?: QueueEntity(
+            mediaId = fav.mediaId, isCollection = fav.isCollection, position = 0,
+            title = fav.title, fileUrl = fav.fileUrl, localPath = fav.localPath,
+            imageBase64 = fav.imageBase64, durationMs = fav.durationMs,
+            lastPositionMs = fav.lastPositionMs
+        )
+        reassignQueuePositions(target, all)
+        target
+    }
+
     suspend fun addToQueue(item: SearchResultItem) = withContext(Dispatchers.IO) {
         val pos = (queueDao.maxPosition() ?: -1) + 1
         when (item) {
@@ -272,6 +299,14 @@ class MediaRepository(private val context: Context) {
 
     suspend fun removeQueueItem(id: Long) = withContext(Dispatchers.IO) { queueDao.deleteById(id) }
 
+    suspend fun updateQueueLastPosition(mediaId: Long, posMs: Long) = withContext(Dispatchers.IO) {
+        queueDao.updateLastPosition(mediaId, posMs)
+    }
+
+    suspend fun updateFavLastPosition(mediaId: Long, posMs: Long) = withContext(Dispatchers.IO) {
+        favDao.updateLastPosition(mediaId, posMs)
+    }
+
     suspend fun queueCount(): Int = withContext(Dispatchers.IO) { queueDao.count() }
 
     suspend fun saveCurrentQueuePosition(pos: Int, ms: Long) = withContext(Dispatchers.IO) {
@@ -286,6 +321,25 @@ class MediaRepository(private val context: Context) {
 
     suspend fun addNote(note: TrackNoteEntity): Long = withContext(Dispatchers.IO) {
         notesDao.insert(note)
+    }
+
+    suspend fun addNoteAutoNumbered(
+        mediaId: Long,
+        mediaTitle: String,
+        audioPosition: Long,
+        text: String
+    ): Long = withContext(Dispatchers.IO) {
+        val n = notesDao.nextNumber(mediaId)
+        notesDao.insert(
+            TrackNoteEntity(
+                mediaId = mediaId,
+                mediaTitle = mediaTitle,
+                number = n,
+                color = NOTE_COLORS[(n - 1).mod(NOTE_COLORS.size)],
+                audioPosition = audioPosition,
+                text = text
+            )
+        )
     }
 
     suspend fun deleteNote(id: Long) = withContext(Dispatchers.IO) { notesDao.deleteById(id) }

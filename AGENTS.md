@@ -125,3 +125,41 @@ Before reporting a task as finished, run:
 - Do not commit secrets, tokens, or keystores.
 - Do not "fix" a problem by disabling lint, checks, or TLS.
 - Do not write C++ or add JNI.
+
+
+## Core Concept & Domain Rules
+
+### 1. Lists & Playback Queue
+- **Queue:** An ordered playback queue of audio tracks.
+- **Favorites:** A list of bookmarked audio lectures.
+- **Active Track Binding:** The top item (index `0`) in the **Queue** is always synchronized with the player on `MainActivity`.
+- **Startup State:** On app launch, if the **Queue** is not empty, its first item must automatically populate the player on `MainActivity`. The player should only be in an empty/idle state if the **Queue** is completely empty.
+- **Context Menu Actions:** Every item in both **Queue** and **Favorites** must have a context menu with at least two actions: **Play** and **Delete**.
+- **"Play" Action Behavior:** When a user selects **Play** on an item:
+  1. The selected track moves (or is inserted) into the first position (index `0`) of the **Queue** and immediately loads into the `MainActivity` player.
+  2. The track that previously occupied index `0` shifts down to index `1` (the rest of the queue shifts down accordingly).
+  3. Playback automatically resumes from that track's last saved playback position.
+
+### 2. Local Persistence (Room / SQLite)
+- Whenever an audio lecture is downloaded and added to the app, its state must be persisted in a local SQLite database (via Room).
+- **Stored Audio Data:**
+  - Metadata received from the server (ID, title, URL/local file path, duration, etc.).
+  - Last saved playback position (timestamp in milliseconds).
+  - Associated list of audio notes/bookmarks.
+- **Audio Note Entity Structure:** Each note belongs to a specific audio track and consists of:
+  - `number` (Int — sequential or user-defined display number).
+  - `color` (Int/Long — ARGB color code for the sticker UI).
+  - `audioPosition` (Long — timestamp in the audio track where the note was created).
+  - `text` (String — the content of the note).
+
+### 3. MainActivity Audio Notes (Sticker Bookmarks UI)
+- **Layout & Positioning:** A scrollable vertical list of colored sticker bookmarks pinned to the right side of the **cover artwork only** (`Alignment.CenterEnd` inside the cover's `Box`, height limited to the cover), representing the notes for the currently active track. The rest of the player (title, seek bar, timings, transport buttons, `+ Note`) always spans the **full screen width**, whether stickers exist or not — stickers must never narrow or shift them.
+- **Ordering:** Stickers are always sorted by `audioPosition` ascending, independent of the stored `number`.
+- **Non-Intrusive Collapsed State:** In their default collapsed state, stickers display **only the note's time from the start of the audio**, formatted `h:mm:ss` (hours always present, e.g. `0:03:15`), and must **never overlap or obstruct** player controls or other interactive UI elements on `MainActivity`. The stored `number` is kept as data but is not shown.
+- **Expanded / Detail View:** Tapping a sticker opens a note card/popup styled in the **same color** as the selected sticker, displaying:
+  - The formatted timestamp (`audioPosition`) and the full `text` of the note.
+  - **Play from timestamp** button (play icon — seeks the active audio player to the note's saved `audioPosition` and starts playback).
+  - **Copy** button (copy icon — copies the note text to the system clipboard).
+  - **Edit** button (pencil icon — allows modifying the note's text, color, or number).
+  - **Delete** button (trash icon — removes the note from the local database).
+

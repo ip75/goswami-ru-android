@@ -3,6 +3,20 @@ package su.bvgm.data.db
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow
 
+// ARGB color for a new sticker note (Material amber 500)
+const val DEFAULT_NOTE_COLOR: Long = 0xFFFFC107
+
+val NOTE_COLORS: List<Long> = listOf(
+    0xFFFFC107, // amber
+    0xFFFF7043, // deep orange
+    0xFFAB47BC, // purple
+    0xFF26A69A, // teal
+    0xFF42A5F5, // blue
+    0xFF8D6E63, // brown
+    0xFFEC407A, // pink
+    0xFF9CCC65  // light green
+)
+
 // ── Entities ───────────────────────────────────────────────────────────────────
 
 @Entity(tableName = "favourites")
@@ -15,7 +29,8 @@ data class FavouriteEntity(
     val fileUrl: String = "",
     val localPath: String = "",
     val imageBase64: String = "",
-    val durationMs: Long = 0
+    val durationMs: Long = 0,
+    val lastPositionMs: Long = 0
 )
 
 @Entity(tableName = "queue")
@@ -28,7 +43,8 @@ data class QueueEntity(
     val fileUrl: String = "",
     val localPath: String = "",
     val imageBase64: String = "",
-    val durationMs: Long = 0
+    val durationMs: Long = 0,
+    val lastPositionMs: Long = 0
 )
 
 @Entity(tableName = "track_notes")
@@ -36,7 +52,9 @@ data class TrackNoteEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val mediaId: Long,
     val mediaTitle: String,
-    val positionMs: Long,
+    val number: Int = 0,
+    val color: Long = DEFAULT_NOTE_COLOR,
+    val audioPosition: Long,
     val text: String,
     val createdAt: Long = System.currentTimeMillis()
 )
@@ -75,6 +93,12 @@ interface FavouritesDao {
     @Query("UPDATE favourites SET position = :pos WHERE id = :id")
     suspend fun updatePosition(id: Long, pos: Int)
 
+    @Query("UPDATE favourites SET lastPositionMs = :posMs WHERE mediaId = :mediaId")
+    suspend fun updateLastPosition(mediaId: Long, posMs: Long)
+
+    @Query("UPDATE favourites SET lastPositionMs = :posMs WHERE id = :id")
+    suspend fun updateLastPositionById(id: Long, posMs: Long)
+
     @Query("SELECT MAX(position) FROM favourites")
     suspend fun maxPosition(): Int?
 
@@ -90,14 +114,33 @@ interface QueueDao {
     @Query("SELECT * FROM queue ORDER BY position ASC")
     suspend fun getAllOnce(): List<QueueEntity>
 
+    @Query("SELECT * FROM queue WHERE id = :id")
+    suspend fun getById(id: Long): QueueEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(item: QueueEntity): Long
 
     @Delete
     suspend fun delete(item: QueueEntity)
 
+    @Query("DELETE FROM queue")
+    suspend fun deleteAll()
+
     @Query("DELETE FROM queue WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("UPDATE queue SET position = :pos WHERE id = :id")
+    suspend fun updatePosition(id: Long, pos: Int)
+
+    @Query("UPDATE queue SET lastPositionMs = :posMs WHERE mediaId = :mediaId")
+    suspend fun updateLastPosition(mediaId: Long, posMs: Long)
+
+    @Query("UPDATE queue SET lastPositionMs = :posMs WHERE id = :id")
+    suspend fun updateLastPositionById(id: Long, posMs: Long)
+
+    // Moves positions >= pos one slot down, freeing pos for an insert-at-top
+    @Query("UPDATE queue SET position = position + 1 WHERE position >= :pos")
+    suspend fun shiftPositionsFrom(pos: Int)
 
     @Query("SELECT MIN(position) FROM queue")
     suspend fun minPosition(): Int?
@@ -120,11 +163,14 @@ interface TrackNotesDao {
     @Query("SELECT * FROM track_notes ORDER BY createdAt DESC")
     fun getAll(): Flow<List<TrackNoteEntity>>
 
-    @Query("SELECT * FROM track_notes WHERE mediaId = :mediaId ORDER BY positionMs ASC")
+    @Query("SELECT * FROM track_notes WHERE mediaId = :mediaId ORDER BY audioPosition ASC")
     fun getForMedia(mediaId: Long): Flow<List<TrackNoteEntity>>
 
     @Query("SELECT * FROM track_notes ORDER BY createdAt DESC")
     suspend fun getAllOnce(): List<TrackNoteEntity>
+
+    @Query("SELECT COALESCE(MAX(number), 0) + 1 FROM track_notes WHERE mediaId = :mediaId")
+    suspend fun nextNumber(mediaId: Long): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(note: TrackNoteEntity): Long

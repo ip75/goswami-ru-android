@@ -1,0 +1,526 @@
+package su.bvgm.ui.search
+
+import androidx.activity.ComponentActivity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.google.protobuf.Timestamp
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import su.bvgm.Direction
+import su.bvgm.MediaFilter
+import su.bvgm.MediaType
+import su.bvgm.OrderBy
+import su.bvgm.R
+import su.bvgm.data.model.SearchResultItem
+import su.bvgm.data.repository.MediaRepository
+import java.util.Calendar
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SearchScreen(
+    initialQuery: String,
+    uiState: StateFlow<SearchUiState>,
+    collections: List<Pair<Long, String>>,
+    onStartSearch: (MediaFilter) -> Unit,
+    onLoadNextPage: () -> Unit,
+    onAddToQueue: (SearchResultItem) -> Unit,
+    onAddToFavourites: (SearchResultItem) -> Unit,
+    onBackClick: () -> Unit
+) {
+    val context = LocalContext.current
+    var isFiltersExpanded by remember { mutableStateOf(initialQuery.isEmpty()) }
+    var title by remember { mutableStateOf(initialQuery) }
+    var selectedCollectionId by remember { mutableLongStateOf(0L) }
+    var tagsInput by remember { mutableStateOf("") }
+    var withVideo by remember { mutableStateOf(false) }
+
+    var dateFromSec by remember { mutableStateOf<Long?>(null) }
+    var dateToSec by remember { mutableStateOf<Long?>(null) }
+
+    var selectedOrderBy by remember { mutableStateOf(OrderBy.none) }
+    var selectedDirection by remember { mutableStateOf(Direction.ASC) }
+
+    val dateFmt = remember {
+        java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.getDefault()).apply {
+            timeZone = java.util.TimeZone.getTimeZone("UTC")
+        }
+    }
+
+    val runSearch: () -> Unit = {
+        isFiltersExpanded = false
+        val cleanTitle = title.trim()
+        val parsedTags = tagsInput.split(',', ' ', ';')
+            .mapNotNull { it.trim().toLongOrNull() }
+            .filter { it > 0 }
+
+        val builder = MediaFilter.newBuilder()
+            .setTitle(cleanTitle)
+            .setType(MediaType.audio)
+            .setOrderBy(selectedOrderBy)
+            .setDirection(selectedDirection)
+            .setWithVideo(withVideo)
+
+        if (selectedCollectionId > 0L) builder.collectionId = selectedCollectionId
+        if (parsedTags.isNotEmpty()) builder.addAllTags(parsedTags)
+        dateFromSec?.let { builder.dateFrom = Timestamp.newBuilder().setSeconds(it).build() }
+        dateToSec?.let { builder.dateTo = Timestamp.newBuilder().setSeconds(it).build() }
+
+        onStartSearch(builder.build())
+    }
+
+    LaunchedEffect(initialQuery) {
+        if (initialQuery.isNotEmpty()) {
+            runSearch()
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = if (title.isEmpty()) stringResource(id = R.string.search)
+                        else stringResource(id = R.string.search_results_for, title)
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBackClick) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(id = R.string.back)
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onBackground
+                )
+            )
+        },
+        containerColor = MaterialTheme.colorScheme.background
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(8.dp),
+                shape = RoundedCornerShape(8.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { isFiltersExpanded = !isFiltersExpanded }
+                            .padding(12.dp)
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.search_filters_toggle),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = if (isFiltersExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    AnimatedVisibility(visible = isFiltersExpanded) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = title,
+                                onValueChange = { title = it },
+                                label = { Text(text = stringResource(id = R.string.search_title)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            var collectionExpanded by remember { mutableStateOf(false) }
+                            val selectedCollectionName = collections.firstOrNull { it.first == selectedCollectionId }?.second ?: stringResource(id = R.string.search_any)
+
+                            ExposedDropdownMenuBox(
+                                expanded = collectionExpanded,
+                                onExpandedChange = { collectionExpanded = !collectionExpanded }
+                            ) {
+                                OutlinedTextField(
+                                    value = selectedCollectionName,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text(text = stringResource(id = R.string.search_collection)) },
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = collectionExpanded) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = collectionExpanded,
+                                    onDismissRequest = { collectionExpanded = false }
+                                ) {
+                                    collections.forEach { (id, name) ->
+                                        DropdownMenuItem(
+                                            text = { Text(text = name) },
+                                            onClick = {
+                                                selectedCollectionId = id
+                                                collectionExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            OutlinedTextField(
+                                value = tagsInput,
+                                onValueChange = { tagsInput = it },
+                                label = { Text(text = stringResource(id = R.string.search_tags)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Text(
+                                text = stringResource(id = R.string.search_date_from),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                            )
+                            OutlinedTextField(
+                                value = dateFromSec?.let { dateFmt.format(it * 1000) } ?: "",
+                                onValueChange = {
+                                    dateFromSec = null // simple text field, date parsing skipped
+                                },
+                                label = { Text(text = stringResource(id = R.string.search_date_from)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            Text(
+                                text = stringResource(id = R.string.search_date_to),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                            )
+                            OutlinedTextField(
+                                value = dateToSec?.let { dateFmt.format(it * 1000) } ?: "",
+                                onValueChange = {
+                                    dateToSec = null // simple text field, date parsing skipped
+                                },
+                                label = { Text(text = stringResource(id = R.string.search_date_to)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Checkbox(
+                                    checked = withVideo,
+                                    onCheckedChange = { withVideo = it }
+                                )
+                                Text(
+                                    text = stringResource(id = R.string.search_with_video),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Button(
+                                onClick = runSearch,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(text = stringResource(id = R.string.search_apply))
+                            }
+                        }
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .weight(1f)
+            ) {
+                val uiStateValue = uiState.collectAsStateWithLifecycle().value
+                when (uiStateValue) {
+                    is SearchUiState.Idle -> {}
+                    is SearchUiState.Loading -> {
+                        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                    }
+                    is SearchUiState.Error -> {
+                        Card(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(24.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer
+                            )
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.padding(20.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Warning,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.size(40.dp)
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Text(
+                                    text = if (uiStateValue.isServerUnavailable) {
+                                        stringResource(id = R.string.server_unavailable)
+                                    } else {
+                                        uiStateValue.message
+                                    },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    textAlign = TextAlign.Center
+                                )
+                                if (uiStateValue.isServerUnavailable) {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = stringResource(id = R.string.server_unavailable_hint),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Button(onClick = runSearch) {
+                                    Text(text = stringResource(id = R.string.retry))
+                                }
+                            }
+                        }
+                    }
+                    is SearchUiState.Success -> {
+                        if (uiStateValue.items.isEmpty()) {
+                            Text(
+                                text = stringResource(id = R.string.no_results),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                                modifier = Modifier.align(Alignment.Center)
+                            )
+                        } else {
+                            val listState = rememberLazyListState()
+
+                            val shouldLoadMore by remember {
+                                derivedStateOf {
+                                    val layoutInfo = listState.layoutInfo
+                                    val totalItems = layoutInfo.totalItemsCount
+                                    val lastVisibleItem = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                                    totalItems > 0 && lastVisibleItem >= totalItems - 3
+                                }
+                            }
+
+                            LaunchedEffect(shouldLoadMore) {
+                                if (shouldLoadMore && uiStateValue.hasMore) {
+                                    onLoadNextPage()
+                                }
+                            }
+
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(vertical = 8.dp, horizontal = 12.dp)
+                            ) {
+                                items(uiStateValue.items) { item ->
+                                    SearchResultItemCard(
+                                        item = item,
+                                        onAddToQueue = { onAddToQueue(item) },
+                                        onAddToFavourites = { onAddToFavourites(item) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun SearchResultItemCard(
+    item: SearchResultItem,
+    onAddToQueue: () -> Unit,
+    onAddToFavourites: () -> Unit
+) {
+    var showMenu by remember { mutableStateOf(false) }
+
+    val (title, teaser, badge) = when (item) {
+        is SearchResultItem.AudioFile -> Triple(item.title, item.teaser, "MP3")
+        is SearchResultItem.AudioCollection -> Triple(item.shortName, item.annotation, "COL")
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(8.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = { showMenu = true },
+                    onLongClick = { showMenu = true }
+                )
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                modifier = Modifier.size(40.dp),
+                shape = RoundedCornerShape(4.dp),
+                color = MaterialTheme.colorScheme.secondary
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = badge,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSecondary
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (teaser.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = teaser,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Box {
+                IconButton(onClick = { showMenu = true }) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                DropdownMenu(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(text = stringResource(id = R.string.add_to_queue)) },
+                        onClick = {
+                            showMenu = false
+                            onAddToQueue()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(text = stringResource(id = R.string.add_to_favourites)) },
+                        onClick = {
+                            showMenu = false
+                            onAddToFavourites()
+                        }
+                    )
+                }
+            }
+        }
+    }
+}

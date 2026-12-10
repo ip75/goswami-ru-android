@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="ru">
     <string name="app_name">BVGM.SU</string>
     <string name="app_subtitle">Audio player</string>
     <string name="site_name">goswami.ru</string>
@@ -7,6 +7,7 @@
     <string name="about_description">Media player for listening to lectures and collections from bvgm.su</string>
 
     <!-- Navigation -->
+    <string name="back">Back</string>
     <string name="favourites">Favourites</string>
     <string name="queue">Queue</string>
     <string name="settings">Settings</string>
@@ -27,6 +28,10 @@
     <string name="search">Search</string>
     <string name="search_results_for">Results: %s</string>
     <string name="no_results">Nothing found</string>
+    <string name="server_unavailable">Server is unreachable</string>
+    <string name="server_unavailable_hint">Check the network connection and the server address in Settings.</string>
+    <string name="retry">Retry</string>
+    <string name="search_filters_toggle">Search filters</string>
     <string name="search_title">Title</string>
     <string name="search_collection">Collection</string>
     <string name="search_tags">Tags (comma-separated IDs)</string>
@@ -48,6 +53,7 @@
     <!-- Context menus -->
     <string name="add_to_favourites">Add to Favourites</string>
     <string name="add_to_queue">Add to Queue</string>
+    <string name="play">Play</string>
     <string name="remove">Remove</string>
     <string name="remove_from_favourites">Remove from Favourites</string>
     <string name="added_to_favourites">Added to Favourites</string>
@@ -85,4 +91,13 @@
     <string name="export_ok">Exported: %d notes</string>
     <string name="import_ok">Imported: %d notes</string>
     <string name="import_error">Import error: %s</string>
+    <string name="play_from_timestamp">Play from here</string>
+    <string name="note_copy">Copy</string>
+    <string name="note_copied">Note copied</string>
+    <string name="note_edit">Edit</string>
+    <string name="note_number">Number</string>
+    <string name="note_color">Color</string>
+    <string name="note_text">Text</string>
+    <string name="close">Close</string>
 </resources>
+

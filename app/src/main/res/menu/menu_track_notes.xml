@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<menu xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
-    <item android:id="@+id/action_export" android:title="@string/export" app:showAsAction="ifRoom" android:icon="@drawable/ic_export"/>
-    <item android:id="@+id/action_import" android:title="@string/import_notes" app:showAsAction="ifRoom" android:icon="@drawable/ic_import"/>
-</menu>

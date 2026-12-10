@@ -38,9 +38,13 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
     private var controller: MediaController? = null
     private var controllerFuture: ListenableFuture<MediaController>? = null
 
+    // 短命引用只用于在 track 结束后拉起下一条；不参与业务状态。
+    private var appContext: Context? = null
+
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _state.value = _state.value.copy(isPlaying = isPlaying)
+            if (!isPlaying) saveCurrentTrackPosition()
         }
         override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
             _state.value = _state.value.copy(
@@ -51,37 +55,63 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
             when (playbackState) {
                 Player.STATE_ENDED -> viewModelScope.launch { onTrackEnded() }
                 Player.STATE_BUFFERING -> _state.value = _state.value.copy(isLoading = true)
-                Player.STATE_READY -> _state.value = _state.value.copy(isLoading = false)
+                Player.STATE_READY -> {
+                    val duration = controller?.duration ?: 0
+                    _state.value = _state.value.copy(
+                        isLoading = false,
+                        currentDurationMs =
+                            if (_state.value.currentDurationMs > 0) _state.value.currentDurationMs
+                            else if (duration > 0) duration
+                            else 0
+                    )
+                }
                 else -> {}
             }
         }
     }
 
     fun connectController(context: Context) {
-        val token = SessionToken(context, ComponentName(context, PlayerService::class.java))
-        controllerFuture = MediaController.Builder(context, token).buildAsync()
+        val app = context.applicationContext
+        appContext = app
+        // ViewModel survives rotation; reuse the existing connection.
+        if (controllerFuture != null) return
+        val token = SessionToken(app, ComponentName(app, PlayerService::class.java))
+        controllerFuture = MediaController.Builder(app, token).buildAsync()
         controllerFuture!!.addListener({
             controller = controllerFuture!!.get()
             controller?.addListener(playerListener)
-            restorePlayback(context)
+            restorePlayback(app)
         }, MoreExecutors.directExecutor())
     }
 
     fun disconnectController() {
+        saveCurrentTrackPosition()
         controller?.removeListener(playerListener)
         controllerFuture?.let { MediaController.releaseFuture(it) }
+        controllerFuture = null
+        controller = null
     }
 
-    private fun restorePlayback(context: Context) {
-        viewModelScope.launch {
-            val settings = repo.getSettings()
-            val queue = repo.peekQueue() ?: return@launch
-            playQueueItem(queue, context)
-            controller?.seekTo(settings.currentPlaybackMs)
-        }
+    // The queue top is the active track; restore it (paused) on launch.
+    private fun restorePlayback(context: Context) = viewModelScope.launch {
+        if ((controller?.mediaItemCount ?: 0) > 0) return@launch
+        val top = repo.getQueueOnce().firstOrNull() ?: return@launch
+        playQueueEntity(top, context, resume = true, autoplay = false)
     }
 
-    fun playUrl(url: String, localPath: String, title: String, mediaId: Long, context: Context) {
+    // Queue became non-empty while the player is idle: bind the top item to the player.
+    fun ensureQueueTopLoaded(context: Context) = restorePlayback(context)
+
+    fun playUrl(
+        url: String,
+        localPath: String,
+        title: String,
+        mediaId: Long,
+        context: Context,
+        startMs: Long = 0,
+        autoplay: Boolean = true,
+        durationMs: Long = 0
+    ) {
         val playUri = if (localPath.isNotEmpty()) "file://$localPath" else url
         val item = MediaItem.Builder()
             .setUri(playUri)
@@ -89,30 +119,110 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
             .build()
         controller?.setMediaItem(item)
         controller?.prepare()
-        controller?.play()
-        _state.value = _state.value.copy(currentTitle = title, currentMediaId = mediaId)
+        if (startMs > 0) controller?.seekTo(startMs)
+        if (autoplay) controller?.play()
+        _state.value = _state.value.copy(
+            currentTitle = title,
+            currentMediaId = mediaId,
+            // Server duration is authoritative: VBR MP3 durations from the decoder are unreliable.
+            currentDurationMs = durationMs,
+            currentPositionMs = startMs
+        )
+    }
+
+    fun playQueueEntity(item: QueueEntity, context: Context, resume: Boolean = true, autoplay: Boolean = true) {
+        if (item.isCollection || (item.fileUrl.isEmpty() && item.localPath.isEmpty())) return
+        playUrl(
+            url = item.fileUrl,
+            localPath = item.localPath,
+            title = item.title,
+            mediaId = item.mediaId,
+            context = context,
+            startMs = if (resume) item.lastPositionMs else 0,
+            autoplay = autoplay,
+            durationMs = item.durationMs
+        )
     }
 
     fun playQueueItem(queueItem: QueueEntity, context: Context) {
-        if (queueItem.fileUrl.isNotEmpty() || queueItem.localPath.isNotEmpty()) {
-            playUrl(queueItem.fileUrl, queueItem.localPath, queueItem.title, queueItem.mediaId, context)
-        }
+        playQueueEntity(queueItem, context, resume = true)
+    }
+
+    // Save the current track's position, then switch. Public entry point for UI.
+    // Hopped to the main thread: MediaController rejects calls from other threads.
+    fun playFromQueueEntity(item: QueueEntity, context: Context) = viewModelScope.launch {
+        saveCurrentTrackPosition()
+        playQueueEntity(item, context, resume = true)
     }
 
     private suspend fun onTrackEnded() {
+        // Finished track restarts from the beginning next time.
+        _state.value.currentMediaId.takeIf { it != 0L }?.let { repo.updateQueueLastPosition(it, 0) }
         repo.popQueue()
-        val next = repo.peekQueue()
-        // notify via state — UI can react
-        _state.value = _state.value.copy(isPlaying = false)
+        val next = repo.getQueueOnce().firstOrNull()
+        val ctx = appContext
+        when {
+            next != null && ctx != null -> playQueueEntity(next, ctx, resume = true)
+            next != null -> _state.value = _state.value.copy(isPlaying = false)
+            else -> _state.value = _state.value.copy(
+                isPlaying = false,
+                currentTitle = "",
+                currentMediaId = 0,
+                currentDurationMs = 0,
+                currentPositionMs = 0
+            )
+        }
+    }
+
+    // The queue top is always the active track: after a delete the player must follow it.
+    fun onQueueItemRemoved(removed: QueueEntity, context: Context) = viewModelScope.launch {
+        if (removed.mediaId != _state.value.currentMediaId) return@launch
+        val wasPlaying = _state.value.isPlaying
+        val top = repo.getQueueOnce().firstOrNull()
+        val playable = top != null && !top.isCollection &&
+            (top.fileUrl.isNotEmpty() || top.localPath.isNotEmpty())
+        if (top != null && playable) {
+            playQueueEntity(top, context, resume = true, autoplay = wasPlaying)
+        } else {
+            controller?.stop()
+            controller?.clearMediaItems()
+            _state.value = _state.value.copy(
+                isPlaying = false,
+                currentTitle = "",
+                currentMediaId = 0,
+                currentDurationMs = 0,
+                currentPositionMs = 0
+            )
+        }
+    }
+
+    fun saveCurrentTrackPosition() {
+        val mediaId = _state.value.currentMediaId
+        if (mediaId == 0L) return
+        // A finished track starts over next time.
+        val pos = if (controller?.playbackState == Player.STATE_ENDED) 0
+        else controller?.currentPosition ?: 0
+        viewModelScope.launch {
+            repo.updateQueueLastPosition(mediaId, pos)
+            // Favourites store the same per-track position, so switching back resumes too.
+            repo.updateFavLastPosition(mediaId, pos)
+        }
     }
 
     fun togglePlayPause() {
         controller?.let {
-            if (it.isPlaying) it.pause() else it.play()
+            if (it.isPlaying) {
+                saveCurrentTrackPosition()
+                it.pause()
+            } else {
+                it.play()
+            }
         }
     }
 
     fun seekTo(posMs: Long) { controller?.seekTo(posMs) }
+
+    fun play() { controller?.play() }
 
     fun skipForward(ms: Long = 15_000) {
         controller?.let { it.seekTo((it.currentPosition + ms).coerceAtMost(it.duration.coerceAtLeast(0))) }
@@ -130,6 +240,14 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
             if (isQueue) repo.saveCurrentQueuePosition(0, pos)
             else repo.saveCurrentFavPosition(0, pos)
         }
+    }
+
+    override fun onCleared() {
+        controller?.removeListener(playerListener)
+        controllerFuture?.let { MediaController.releaseFuture(it) }
+        controller = null
+        controllerFuture = null
+        super.onCleared()
     }
 
     class Factory(private val repo: MediaRepository) : ViewModelProvider.Factory {
