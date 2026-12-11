@@ -21,6 +21,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.media3.common.util.UnstableApi
 import su.bvgm.BvgmApplication
 import su.bvgm.R
 import su.bvgm.data.db.FavouriteEntity
@@ -54,6 +55,7 @@ private const val POSITION_POLL_MS = 500L
 // How often to persist playback position while playing; max progress loss on process kill/force-stop.
 private const val POSITION_SAVE_PERIOD_MS = 5_000L
 
+@UnstableApi
 @Composable
 fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
     val navController = rememberNavController()

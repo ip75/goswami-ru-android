@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.media3.common.util.UnstableApi
 import su.bvgm.BvgmApplication
 import su.bvgm.data.repository.MediaRepository
 import su.bvgm.ui.navigation.AppNavHost
@@ -20,6 +21,7 @@ class MainActivity : FragmentActivity() {
     private val requestNotificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* no-op */ }
 
+    @UnstableApi
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
