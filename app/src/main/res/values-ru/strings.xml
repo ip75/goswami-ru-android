@@ -20,7 +20,7 @@
     <string name="play_pause">Воспроизвести/Пауза</string>
     <string name="skip_back">Назад 15 сек</string>
     <string name="skip_forward">Вперёд 15 сек</string>
-    <string name="add_note">+ Заметка</string>
+    <string name="add_note">Добавить заметку</string>
     <string name="playing">Воспроизводится: %s</string>
 
     <!-- Search -->
