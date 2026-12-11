@@ -208,3 +208,18 @@ message Credentials {
 message Token {
   bytes token = 1;
 }
+
+service ConfigService {
+  // Returns server settings for client bootstrap.
+  rpc GetConfig(GetConfigRequest) returns (GetConfigResponse) {}
+}
+
+message GetConfigRequest {}
+
+message GetConfigResponse {
+  // Server semantic version, for example "1.2.3".
+  string server_version = 1;
+  // Base URL of the audio streamer (scheme + host[:port]), no trailing slash.
+  // Client builds stream URL as: {audio_stream_base_url}/audio/{media_id}.
+  string audio_stream_base_url = 2;
+}

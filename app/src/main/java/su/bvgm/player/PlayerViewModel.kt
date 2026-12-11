@@ -126,9 +126,9 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
             .setUri(playUri)
             .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
             .build()
-        controller?.setMediaItem(item)
+        // Set start position with the media item; a separate seekTo before prepare is unreliable for streams.
+        if (startMs > 0) controller?.setMediaItem(item, startMs) else controller?.setMediaItem(item)
         controller?.prepare()
-        if (startMs > 0) controller?.seekTo(startMs)
         if (autoplay) controller?.play()
         _state.value = _state.value.copy(
             currentTitle = title,
@@ -211,6 +211,12 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
         // A finished track starts over next time.
         val pos = if (controller?.playbackState == Player.STATE_ENDED) 0
         else controller?.currentPosition ?: 0
+        if (pos == 0L && controller?.playbackState != Player.STATE_ENDED) {
+            // Player may not be ready yet (startup seek pending); don't clobber saved position.
+            Log.d(TAG, "savePosition: skip mediaId=$mediaId pos=0 (not ended)")
+            return
+        }
+        Log.d(TAG, "savePosition: mediaId=$mediaId pos=$pos ended=${controller?.playbackState == Player.STATE_ENDED}")
         viewModelScope.launch {
             repo.updateQueueLastPosition(mediaId, pos)
             // Favourites store the same per-track position, so switching back resumes too.

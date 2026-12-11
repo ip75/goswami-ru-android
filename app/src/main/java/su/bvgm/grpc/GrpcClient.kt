@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import su.bvgm.Collection
+import su.bvgm.ConfigServiceGrpcKt
+import su.bvgm.GetConfigRequest
+import su.bvgm.GetConfigResponse
 import su.bvgm.ID
 import su.bvgm.MediaFilter
 import su.bvgm.MediaItem
@@ -28,9 +31,13 @@ class GrpcClient(host: String, port: Int, useTls: Boolean) {
     }
 
     private val stub = MediaServiceGrpcKt.MediaServiceCoroutineStub(channel)
+    private val configStub = ConfigServiceGrpcKt.ConfigServiceCoroutineStub(channel)
 
     private fun call(): MediaServiceGrpcKt.MediaServiceCoroutineStub =
         stub.withDeadlineAfter(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+
+    private fun configCall(): ConfigServiceGrpcKt.ConfigServiceCoroutineStub =
+        configStub.withDeadlineAfter(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
 
     fun getMediaListByFilter(filter: MediaFilter): Flow<MediaItem> = flow {
         try {
@@ -58,6 +65,15 @@ class GrpcClient(host: String, port: Int, useTls: Boolean) {
             throw e
         }
     }.flowOn(Dispatchers.IO)
+
+    suspend fun getConfig(): GetConfigResponse {
+        return try {
+            configCall().getConfig(GetConfigRequest.getDefaultInstance())
+        } catch (e: Exception) {
+            logError("getConfig", e)
+            throw e
+        }
+    }
 
     fun shutdown() {
         channel.shutdown().awaitTermination(5, TimeUnit.SECONDS)

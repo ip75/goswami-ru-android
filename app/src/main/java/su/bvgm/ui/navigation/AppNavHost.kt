@@ -38,12 +38,21 @@ import su.bvgm.ui.search.SearchViewModel
 import su.bvgm.ui.settings.SettingsScreen
 import su.bvgm.ui.theme.BvgmTheme
 import su.bvgm.ui.tracknotes.TrackNotesScreen
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.DisposableEffect
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+private const val POSITION_POLL_MS = 500L
+
+// How often to persist playback position while playing; max progress loss on process kill/force-stop.
+private const val POSITION_SAVE_PERIOD_MS = 5_000L
 
 @Composable
 fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
@@ -58,14 +67,35 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
 
     LaunchedEffect(Unit) { playerVM.connectController(activity) }
 
+    // Save playback position when the app goes to background / is closed.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+                playerVM.saveCurrentTrackPosition()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     // The slider tracks the real player position while playing.
     var posMs by remember { mutableLongStateOf(0L) }
     LaunchedEffect(playerState.isPlaying, playerState.currentMediaId) {
+        // Show restored position when a track is (re)bound but not playing.
+        posMs = playerVM.currentPosition().takeIf { it > 0 } ?: playerState.currentPositionMs
+        val saveEveryTicks = (POSITION_SAVE_PERIOD_MS / POSITION_POLL_MS).toInt().coerceAtLeast(1)
+        var ticks = 0
         while (playerState.isPlaying) {
             posMs = playerVM.currentPosition()
-            delay(500)
+            if (ticks % saveEveryTicks == 0) playerVM.saveCurrentTrackPosition()
+            ticks++
+            delay(POSITION_POLL_MS)
         }
-        posMs = playerVM.currentPosition()
+        val current = playerVM.currentPosition()
+        if (current > 0) posMs = current
+        // Save only after actual playback; otherwise startup rebind overwrites the restored position with 0.
+        if (ticks > 0) playerVM.saveCurrentTrackPosition()
     }
 
     BvgmTheme {

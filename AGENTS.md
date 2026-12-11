@@ -5,11 +5,11 @@
 Android app (cli): browse, search, and play audio from a media collection hosted on my server (srv, written in Go). The content is lecture-style: collections, scripture references (canto / chapter / verse), categories, locations, tags.
 
 - Metadata, collections, search go over **gRPC** (`MediaService`, contract in `server.proto`, package `media.v1`).
-- Audio files are served over **HTTP** via `http.ServeContent` (Range supported, seeking works) at `https://bvgm.su/audio/{ID}`.
+- Audio files are served over **HTTP** via `http.ServeContent` (Range supported, seeking works). Stream base URL comes from `ConfigService.GetConfig` (`audio_stream_base_url`); the client builds `{audio_stream_base_url}/audio/{ID}`.
 - This repository is **the client only**. Do not modify server code, do not invent RPCs or fields that are not in `server.proto`, and do not propose server changes without asking me first.
 
 Contract: `app/src/main/proto/contract.proto` (synced with `A:\dev\goswami.ru.grpc\api\proto\server.proto`)
-Endpoints: gRPC (not deployed yet; use mocks for dev), HTTP Base URL: `https://bvgm.su/audio`
+Endpoints: gRPC host/port/TLS from settings; audio stream base URL from `ConfigService.GetConfig` (`audio_stream_base_url`, no hardcode)
 App package: `su.bvgm`
 Min SDK: 26
 
@@ -85,9 +85,10 @@ Do not invent artist/album/genre. The search form maps to the real filter fields
 
 ### Playback (HTTP)
 
-- Audio stream endpoint is `https://bvgm.su/audio/{ID}` (where `{ID}` is `MediaItem.ID`). `http.ServeContent` handles Range/seeking. HTTP auth is currently not required. **The URL is built from the ID alone.**
-- `MediaItem.file_url` is **not a URL** despite the name: the field is legacy-named (it used to carry a URL, the code changed, the name did not). The server now stores and returns only a bare file name (one path segment). Never hand it to ExoPlayer and never join it with the base URL. The server resolves the real path itself: `{MediaPath}/{type}/{yyyy}/{month}/{file_url}`, from the ID. Because old rows and other consumers may still hold URL-shaped values, keep the tolerance: if the value starts with `http://` or `https://`, use it as is; otherwise build `{base}/audio/{ID}`.
+- The audio stream base URL comes from server config: `ConfigService.GetConfig` → `audio_stream_base_url` (no trailing slash). Build the stream URL as `{audio_stream_base_url}/audio/{ID}` (where `{ID}` is `MediaItem.ID`). Do not hardcode the host.
+- `MediaItem.file_url` is **not a URL** despite the name: the field is legacy-named (it used to carry a URL, the code changed, the name did not). The server now stores and returns only a bare file name (one path segment). Never hand it to ExoPlayer and never join it with the base URL. The server resolves the real path itself: `{MediaPath}/{type}/{yyyy}/{month}/{file_url}`, from the ID. Because old rows and other consumers may still hold URL-shaped values, keep the tolerance: if the value starts with `http://` or `https://`, use it as is; otherwise build `{audio_stream_base_url}/audio/{ID}`.
 - `GET /audio/{ID}` returns `404` for a non-numeric or unknown ID, and for a media item without `occurrence_date`. Treat `404` as a per-track error state ("track unavailable"), not as a retryable network failure.
+- `http.ServeContent` handles Range/seeking. HTTP auth is currently not required.
 - Take duration from `MediaItem.duration` (VBR MP3 durations are unreliable) and pass it into Media3 metadata. Title, cover, and description feed the notification and lock-screen metadata.
 
 ## Media3 checklist
@@ -120,6 +121,16 @@ Before reporting a task as finished, run:
 
 - Write unit tests for ViewModels, mappers, and repositories using fakes. For the gRPC layer do not mock the channel; run a fake `MediaServiceGrpcKt.MediaServiceCoroutineImplBase` on grpc's `InProcessServer`.
 - If an emulator is available, run the app and inspect `adb logcat`. If something cannot be verified on a device, tell me exactly what I need to check by hand and how.
+
+## Dev commands (remembered)
+
+- **Gradle (no `gradlew` in repo).** From project root, PowerShell:
+  `& "C:\Users\IP\.gradle\wrapper\dists\gradle-9.9.3-bin\190gi9k6l4f1fob4sut7oct5\gradle-9.9.3\bin\gradle.bat" assembleDebug --console=plain` (also `testDebugUnitTest`, `lintDebug`). First run needs a long timeout.
+- **Run/check on emulator (I use adb; Android Studio equivalent: Run 'app' Shift+F10 on the selected device).** Emulator `emulator-5554` (API 37), package `su.bvgm`.
+  `adb install -r app\build\outputs\apk\debug\app-debug.apk`
+  `adb shell am force-stop su.bvgm; adb shell am start -n su.bvgm/.ui.main.MainActivity`
+  UI dump: `adb shell uiautomator dump /sdcard/s.xml` then `adb shell cat /sdcard/s.xml`.
+- **LogCat (crashes/startup/use).** Crashes: `adb logcat -d -b crash`. App logs: `adb logcat -c` → reproduce → `adb logcat -d | Select-String -Pattern "su.bvgm|AndroidRuntime|FATAL|Exception"`. Realtime by pid: `adb logcat --pid=$(adb shell pidof su.bvgm)`. Focused window: `adb shell dumpsys window | Select-String mCurrentFocus`.
 
 ## Don'ts
 

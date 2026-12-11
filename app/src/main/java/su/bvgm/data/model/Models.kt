@@ -60,6 +60,11 @@ data class AppSettings(
     val currentPlaybackMs: Long = 0
 )
 
+data class ServerConfig(
+    val serverVersion: String,
+    val audioStreamBaseUrl: String
+)
+
 // ── Search / UI models ─────────────────────────────────────────────────────────
 
 sealed class SearchResultItem {

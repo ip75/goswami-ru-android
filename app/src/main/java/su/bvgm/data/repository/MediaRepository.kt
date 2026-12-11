@@ -110,19 +110,47 @@ class MediaRepository(private val context: Context) {
         return grpcClient!!
     }
 
+    @Volatile private var audioStreamBaseUrl: String? = null
+
     private fun resetGrpcClient() {
         grpcClient?.shutdown()
         grpcClient = null
+        audioStreamBaseUrl = null
+    }
+
+    suspend fun getServerConfig(): ServerConfig = withContext(Dispatchers.IO) {
+        Log.d("Repo", "getServerConfig: requesting ConfigService.GetConfig")
+        val r = getGrpc().getConfig()
+        val config = ServerConfig(
+            serverVersion = r.serverVersion,
+            audioStreamBaseUrl = r.audioStreamBaseUrl
+        )
+        Log.i("Repo", "getServerConfig: serverVersion='${config.serverVersion}' audio_stream_base_url='${config.audioStreamBaseUrl}'")
+        config
+    }
+
+    // Audio base URL comes from server config; no hardcoded fallback.
+    private suspend fun audioBaseUrl(): String {
+        audioStreamBaseUrl?.let {
+            Log.d("Repo", "audioBaseUrl: using cached '$it'")
+            return it
+        }
+        val base = getServerConfig().audioStreamBaseUrl.trimEnd('/')
+        require(base.isNotEmpty()) { "Server config returned empty audio_stream_base_url" }
+        audioStreamBaseUrl = base
+        Log.d("Repo", "audioBaseUrl: cached '$base'")
+        return base
     }
 
     fun searchMedia(filter: MediaFilter): Flow<SearchResultItem.AudioFile> {
         return flow {
+            val base = audioBaseUrl()
             getGrpcSync().getMediaListByFilter(filter).collect { unit ->
                 emit(SearchResultItem.AudioFile(
                     id = unit.id,
                     title = unit.title,
                     teaser = unit.teaser,
-                    fileUrl = audioUrl(unit.id, unit.fileUrl),
+                    fileUrl = audioUrl(base, unit.id, unit.fileUrl),
                     localPath = localPathForUrl(unit.fileUrl),
                     imageBase64 = unit.imageBase64,
                     durationMs = unit.duration?.seconds?.times(1000) ?: 0
@@ -180,10 +208,10 @@ class MediaRepository(private val context: Context) {
             }
         }
 
-    // The server returns a bare file name; audio is streamed from the fixed HTTP endpoint.
-    private fun audioUrl(id: Long, raw: String): String =
+    // The server returns a bare file name; stream URL is built from server config.
+    private fun audioUrl(base: String, id: Long, raw: String): String =
         if (raw.startsWith("http://") || raw.startsWith("https://")) raw
-        else "https://bvgm.su/audio/$id"
+        else "$base/audio/$id"
 
     private fun localPathForUrl(url: String): String {        if (url.isEmpty()) return ""
         val settings = runBlocking { getSettings() }
