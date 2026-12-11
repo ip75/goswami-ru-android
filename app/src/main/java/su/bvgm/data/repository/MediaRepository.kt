@@ -2,6 +2,7 @@ package su.bvgm.data.repository
 
 import android.content.Context
 import android.util.Log
+import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -16,9 +17,6 @@ import su.bvgm.data.db.*
 import su.bvgm.data.model.*
 import su.bvgm.grpc.GrpcClient
 import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
-import java.net.URL
 
 class MediaRepository(private val context: Context) {
 
@@ -147,13 +145,14 @@ class MediaRepository(private val context: Context) {
     fun searchMedia(filter: MediaFilter): Flow<SearchResultItem.AudioFile> {
         return flow {
             val base = audioBaseUrl()
+            val downloadDir = File(getSettings().downloadPath)
             getGrpcSync().getMediaListByFilter(filter).collect { unit ->
                 emit(SearchResultItem.AudioFile(
                     id = unit.id,
                     title = unit.title,
                     teaser = unit.teaser,
                     fileUrl = audioUrl(base, unit.id, unit.fileUrl),
-                    localPath = localPathForUrl(unit.fileUrl),
+                    localPath = localPathForUrl(downloadDir, unit.id, unit.fileUrl),
                     imageBase64 = unit.imageBase64,
                     durationMs = unit.duration?.seconds?.times(1000) ?: 0
                 ))
@@ -175,51 +174,23 @@ class MediaRepository(private val context: Context) {
         }.flowOn(Dispatchers.IO)
     }
 
-    // ── Download ─────────────────────────────────────────────────────────────
-
-    suspend fun downloadFile(url: String, onProgress: (Int) -> Unit = {}): String =
-        withContext(Dispatchers.IO) {
-            val settings = getSettings()
-            val dir = File(settings.downloadPath).also { it.mkdirs() }
-            val fileName = url.substringAfterLast("/").substringBefore("?").let {
-                if (it.isEmpty()) "audio_${System.currentTimeMillis()}.mp3" else it
-            }
-            val destFile = File(dir, fileName)
-            if (destFile.exists()) return@withContext destFile.absolutePath
-            try {
-                val connection = URL(url).openConnection().also { it.connect() }
-                val total = connection.contentLength
-                FileOutputStream(destFile).use { out ->
-                    connection.getInputStream().use { input ->
-                        val buf = ByteArray(8192)
-                        var downloaded = 0L
-                        var len: Int
-                        while (input.read(buf).also { len = it } != -1) {
-                            out.write(buf, 0, len)
-                            downloaded += len
-                            if (total > 0) onProgress((downloaded * 100 / total).toInt())
-                        }
-                    }
-                }
-                onProgress(100)
-                destFile.absolutePath
-            } catch (e: Exception) {
-                Log.e("Repo", "Download failed: ${e.message}")
-                destFile.delete()
-                ""
-            }
-        }
+    // ── Download / local files ───────────────────────────────────────────────
 
     // The server returns a bare file name; stream URL is built from server config.
     private fun audioUrl(base: String, id: Long, raw: String): String =
         if (raw.startsWith("http://") || raw.startsWith("https://")) raw
         else "$base/audio/$id"
 
-    private fun localPathForUrl(url: String): String {        if (url.isEmpty()) return ""
-        val settings = runBlocking { getSettings() }
-        val fileName = url.substringAfterLast("/").substringBefore("?")
-        val file = File(settings.downloadPath, fileName)
-        return if (file.exists()) file.absolutePath else ""
+    private fun localPathForUrl(downloadDir: File, mediaId: Long, rawFileUrl: String): String {
+        val candidates = buildList {
+            val byName = rawFileUrl.substringAfterLast("/").substringBefore("?")
+            if (byName.isNotEmpty()) add(byName)
+            if (mediaId > 0) add(mediaId.toString())
+        }
+        return candidates.asSequence()
+            .map { File(downloadDir, it) }
+            .firstOrNull { it.exists() }
+            ?.absolutePath ?: ""
     }
 
     // ── Favourites ────────────────────────────────────────────────────────────
@@ -460,6 +431,59 @@ class MediaRepository(private val context: Context) {
             val root = JSONObject(json)
             require(root.optString("format") == "bvgm-backup") { "Unsupported backup format" }
 
+            // Parse/validate first so a bad backup does not wipe existing data.
+            val parsedQueue = if (restoreLibrary && root.has("queue")) {
+                val arr = root.getJSONArray("queue")
+                List(arr.length()) { i ->
+                    val o = arr.getJSONObject(i)
+                    QueueEntity(
+                        mediaId = o.optLong("mediaId"),
+                        isCollection = o.optBoolean("isCollection"),
+                        position = o.optInt("position", i),
+                        title = o.optString("title"),
+                        fileUrl = o.optString("fileUrl"),
+                        localPath = o.optString("localPath"),
+                        imageBase64 = o.optString("imageBase64"),
+                        durationMs = o.optLong("durationMs"),
+                        lastPositionMs = o.optLong("lastPositionMs")
+                    )
+                }
+            } else null
+
+            val parsedFavs = if (restoreLibrary && root.has("favourites")) {
+                val arr = root.getJSONArray("favourites")
+                List(arr.length()) { i ->
+                    val o = arr.getJSONObject(i)
+                    FavouriteEntity(
+                        mediaId = o.optLong("mediaId"),
+                        isCollection = o.optBoolean("isCollection"),
+                        position = o.optInt("position", i),
+                        title = o.optString("title"),
+                        fileUrl = o.optString("fileUrl"),
+                        localPath = o.optString("localPath"),
+                        imageBase64 = o.optString("imageBase64"),
+                        durationMs = o.optLong("durationMs"),
+                        lastPositionMs = o.optLong("lastPositionMs")
+                    )
+                }
+            } else null
+
+            val parsedNotes = if (restoreLibrary && root.has("trackNotes")) {
+                val arr = root.getJSONArray("trackNotes")
+                List(arr.length()) { i ->
+                    val o = arr.getJSONObject(i)
+                    TrackNoteEntity(
+                        mediaId = o.optLong("mediaId"),
+                        mediaTitle = o.optString("mediaTitle"),
+                        number = o.optInt("number"),
+                        color = o.optLong("color", DEFAULT_NOTE_COLOR),
+                        audioPosition = o.optLong("audioPosition"),
+                        text = o.optString("text"),
+                        createdAt = o.optLong("createdAt", System.currentTimeMillis())
+                    )
+                }
+            } else null
+
             if (restoreSettings && root.has("settings")) {
                 val js = root.getJSONObject("settings")
                 val current = getSettings()
@@ -477,84 +501,22 @@ class MediaRepository(private val context: Context) {
             }
 
             if (restoreLibrary) {
-                if (root.has("queue")) {
-                    val arr = root.getJSONArray("queue")
-                    val items = ArrayList<QueueEntity>(arr.length())
-                    for (i in 0 until arr.length()) {
-                        val o = arr.getJSONObject(i)
-                        items.add(
-                            QueueEntity(
-                                mediaId = o.optLong("mediaId"),
-                                isCollection = o.optBoolean("isCollection"),
-                                position = o.optInt("position", i),
-                                title = o.optString("title"),
-                                fileUrl = o.optString("fileUrl"),
-                                localPath = o.optString("localPath"),
-                                imageBase64 = o.optString("imageBase64"),
-                                durationMs = o.optLong("durationMs"),
-                                lastPositionMs = o.optLong("lastPositionMs")
-                            )
-                        )
+                db.withTransaction {
+                    parsedQueue?.let {
+                        queueDao.deleteAll()
+                        if (it.isNotEmpty()) queueDao.insertAll(it)
                     }
-                    queueDao.deleteAll()
-                    if (items.isNotEmpty()) queueDao.insertAll(items)
-                }
-
-                if (root.has("favourites")) {
-                    val arr = root.getJSONArray("favourites")
-                    val items = ArrayList<FavouriteEntity>(arr.length())
-                    for (i in 0 until arr.length()) {
-                        val o = arr.getJSONObject(i)
-                        items.add(
-                            FavouriteEntity(
-                                mediaId = o.optLong("mediaId"),
-                                isCollection = o.optBoolean("isCollection"),
-                                position = o.optInt("position", i),
-                                title = o.optString("title"),
-                                fileUrl = o.optString("fileUrl"),
-                                localPath = o.optString("localPath"),
-                                imageBase64 = o.optString("imageBase64"),
-                                durationMs = o.optLong("durationMs"),
-                                lastPositionMs = o.optLong("lastPositionMs")
-                            )
-                        )
+                    parsedFavs?.let {
+                        favDao.deleteAll()
+                        if (it.isNotEmpty()) favDao.insertAll(it)
                     }
-                    favDao.deleteAll()
-                    if (items.isNotEmpty()) favDao.insertAll(items)
-                }
-
-                if (root.has("trackNotes")) {
-                    val arr = root.getJSONArray("trackNotes")
-                    val items = ArrayList<TrackNoteEntity>(arr.length())
-                    for (i in 0 until arr.length()) {
-                        val o = arr.getJSONObject(i)
-                        items.add(
-                            TrackNoteEntity(
-                                mediaId = o.optLong("mediaId"),
-                                mediaTitle = o.optString("mediaTitle"),
-                                number = o.optInt("number"),
-                                color = o.optLong("color", DEFAULT_NOTE_COLOR),
-                                audioPosition = o.optLong("audioPosition"),
-                                text = o.optString("text"),
-                                createdAt = o.optLong("createdAt", System.currentTimeMillis())
-                            )
-                        )
+                    parsedNotes?.let {
+                        notesDao.deleteAll()
+                        if (it.isNotEmpty()) notesDao.insertAll(it)
                     }
-                    notesDao.deleteAll()
-                    if (items.isNotEmpty()) notesDao.insertAll(items)
                 }
             }
         }
 
-    // ── File utils ────────────────────────────────────────────────────────────
-
-    fun moveFile(src: File, destDir: File): File {
-        destDir.mkdirs()
-        val dest = File(destDir, src.name)
-        FileInputStream(src).use { input ->
-            FileOutputStream(dest).use { output -> input.copyTo(output) }
-        }
-        src.delete()
-        return dest
-    }
 }
+
