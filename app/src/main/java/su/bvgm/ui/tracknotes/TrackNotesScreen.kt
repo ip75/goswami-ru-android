@@ -51,13 +51,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
-import com.google.gson.Gson
 import su.bvgm.R
 import su.bvgm.data.db.TrackNoteEntity
 import su.bvgm.data.repository.MediaRepository
 import su.bvgm.ui.theme.BvgmTheme
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,18 +66,17 @@ fun TrackNotesScreen(
     onPlayNote: (TrackNoteEntity) -> Unit = {}
 ) {
     val context = LocalContext.current
-    val coroutineScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
-    val gson = Gson()
+    val coroutineScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
     var noteToEdit by remember { mutableStateOf<TrackNoteEntity?>(null) }
     var noteToDelete by remember { mutableStateOf<TrackNoteEntity?>(null) }
 
     val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json")
-    ) { uri -> uri?.let { coroutineScope.launch { exportNotes(context, notes, gson, uri) } } }
-
-    val importLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri -> uri?.let { coroutineScope.launch { importNotes(context, gson, uri, repository) } } }
+        ActivityResultContracts.CreateDocument("text/markdown")
+    ) { uri ->
+        uri?.let {
+            coroutineScope.launch { exportNotesReport(context, repository, notes, it) }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -95,16 +91,10 @@ fun TrackNotesScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { exportLauncher.launch("bvgm_notes_${System.currentTimeMillis()}.json") }) {
+                    IconButton(onClick = { exportLauncher.launch("bvgm_notes_${System.currentTimeMillis()}.md") }) {
                         Icon(
                             painter = painterResource(id = R.drawable.ic_export),
-                            contentDescription = stringResource(id = R.string.export)
-                        )
-                    }
-                    IconButton(onClick = { importLauncher.launch(arrayOf("application/json")) }) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_import),
-                            contentDescription = stringResource(id = R.string.import_notes)
+                            contentDescription = stringResource(id = R.string.export_notes_report)
                         )
                     }
                 },
@@ -172,39 +162,32 @@ fun TrackNotesScreen(
     }
 }
 
-private fun exportNotes(
+private suspend fun exportNotesReport(
     context: android.content.Context,
+    repository: MediaRepository,
     notes: List<TrackNoteEntity>,
-    gson: Gson,
     uri: android.net.Uri
 ) {
     try {
-        val json = gson.toJson(notes)
-        context.contentResolver.openOutputStream(uri)?.use { stream ->
-            OutputStreamWriter(stream).use { it.write(json) }
+        val files = mutableMapOf<Long, String>()
+        val sb = StringBuilder()
+        sb.appendLine("# Track notes report")
+        sb.appendLine()
+        sb.appendLine("| id | title | file | timestamp | note |")
+        sb.appendLine("|---:|---|---|---:|---|")
+        for (n in notes) {
+            val file = files.getOrPut(n.mediaId) { repository.fileForMedia(n.mediaId) }
+            sb.appendLine("| ${n.mediaId} | ${md(n.mediaTitle)} | ${md(file)} | ${formatHms(n.audioPosition)} | ${md(n.text)} |")
         }
-    } catch (e: Exception) {
-        // export error — silently ignored in composable
+        context.contentResolver.openOutputStream(uri)?.use { stream ->
+            OutputStreamWriter(stream, Charsets.UTF_8).use { it.write(sb.toString()) }
+        }
+    } catch (_: Exception) {
+        // export error — silently ignored
     }
 }
 
-private suspend fun importNotes(
-    context: android.content.Context,
-    gson: Gson,
-    uri: android.net.Uri,
-    repository: MediaRepository
-) {
-    try {
-        val json = context.contentResolver.openInputStream(uri)?.use { stream ->
-            BufferedReader(InputStreamReader(stream)).readText()
-        } ?: ""
-        val type = object : com.google.gson.reflect.TypeToken<List<TrackNoteEntity>>() {}.type
-        val notes: List<TrackNoteEntity> = gson.fromJson(json, type)
-        repository.importNotes(notes)
-    } catch (e: Exception) {
-        // import error — silently ignored in composable
-    }
-}
+private fun md(s: String): String = s.replace("|", "\\|").replace("\n", "<br>")
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -333,7 +316,12 @@ fun DeleteNoteDialog(
     )
 }
 
-private fun formatMs(ms: Long): String {
-    val s = ms / 1000
-    return "%d:%02d".format(s / 60, s % 60)
+private fun formatMs(ms: Long): String = formatHms(ms)
+
+private fun formatHms(ms: Long): String {
+    val totalSec = (ms / 1000).coerceAtLeast(0)
+    val h = totalSec / 3600
+    val m = (totalSec % 3600) / 60
+    val s = totalSec % 60
+    return "%d:%02d:%02d".format(h, m, s)
 }

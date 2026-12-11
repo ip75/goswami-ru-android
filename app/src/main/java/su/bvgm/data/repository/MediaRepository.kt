@@ -334,6 +334,14 @@ class MediaRepository(private val context: Context) {
 
     fun getAllNotes(): Flow<List<TrackNoteEntity>> = notesDao.getAll()
 
+    suspend fun fileForMedia(mediaId: Long): String = withContext(Dispatchers.IO) {
+        queueDao.getAllOnce().firstOrNull { it.mediaId == mediaId && !it.isCollection }
+            ?.let { it.localPath.ifEmpty { it.fileUrl } }
+            ?: favDao.getAllOnce().firstOrNull { it.mediaId == mediaId && !it.isCollection }
+                ?.let { it.localPath.ifEmpty { it.fileUrl } }
+            ?: ""
+    }
+
     fun getNotesForMedia(mediaId: Long): Flow<List<TrackNoteEntity>> = notesDao.getForMedia(mediaId)
 
     suspend fun addNote(note: TrackNoteEntity): Long = withContext(Dispatchers.IO) {

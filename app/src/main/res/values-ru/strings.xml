@@ -85,6 +85,7 @@
     <string name="no_notes">Нет заметок</string>
     <string name="export">Экспорт</string>
     <string name="import_notes">Импорт</string>
+    <string name="export_notes_report">Экспорт заметок (MD)</string>
     <string name="export_ok">Экспортировано: %d заметок</string>
     <string name="import_ok">Импортировано: %d заметок</string>
     <string name="import_error">Ошибка импорта: %s</string>

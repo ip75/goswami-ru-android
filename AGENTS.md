@@ -180,6 +180,7 @@ Before reporting a task as finished, run:
 ### 4. Track Notes Screen (list)
 - Shows all notes across tracks as a list (time, track title, note text).
 - Each note has a **Play from note** action (play icon): it pauses the current player and saves the current track's playback position, promotes the note's track to the top of the **Queue** (or inserts it there if missing), then opens the player and starts playback from the note's `audioPosition`.
+- The screen can export a shareable Markdown report (`.md`) with columns: `id, title, file, timestamp, note`. Notes backup/restore is not separated from queue/favorites (use Settings Backup/Restore for consistent data).
 
 ### 5. Backup & Restore (Settings)
 - The Settings screen provides **Backup** and **Restore** actions (SAF document picker, JSON file `bvgm-backup.json`).
