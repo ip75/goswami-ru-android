@@ -186,25 +186,23 @@ fun MainScreen(
             topBar = {
                 TopAppBar(
                     title = {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            OutlinedTextField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
-                                placeholder = { Text(text = stringResource(id = R.string.search_hint), fontSize = 14.sp) },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                keyboardActions = KeyboardActions(onSearch = { onSearch(searchQuery) }),
-                                modifier = Modifier.weight(1f).height(50.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            IconButton(onClick = { onSearch(searchQuery) }) {
-                                Icon(
-                                    imageVector = Icons.Default.Search,
-                                    contentDescription = stringResource(id = R.string.search),
-                                    tint = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            placeholder = { Text(text = stringResource(id = R.string.search_hint), maxLines = 1) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { onSearch(searchQuery) }),
+                            trailingIcon = {
+                                IconButton(onClick = { onSearch(searchQuery) }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Search,
+                                        contentDescription = stringResource(id = R.string.search)
+                                    )
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().height(52.dp)
+                        )
                     },
                     navigationIcon = {
                         IconButton(onClick = { scope.launch { drawerState.open() } }) {
