@@ -185,25 +185,7 @@ fun MainScreen(
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = {
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            placeholder = { Text(text = stringResource(id = R.string.search_hint), maxLines = 1) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { onSearch(searchQuery) }),
-                            trailingIcon = {
-                                IconButton(onClick = { onSearch(searchQuery) }) {
-                                    Icon(
-                                        imageVector = Icons.Default.Search,
-                                        contentDescription = stringResource(id = R.string.search)
-                                    )
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth().height(52.dp)
-                        )
-                    },
+                    title = { },
                     navigationIcon = {
                         IconButton(onClick = { scope.launch { drawerState.open() } }) {
                             Icon(imageVector = Icons.Default.Menu, contentDescription = stringResource(R.string.back), tint = MaterialTheme.colorScheme.onSurface)
@@ -218,11 +200,28 @@ fun MainScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .padding(24.dp)
+                    .padding(horizontal = 16.dp)
                     .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text(text = stringResource(id = R.string.search_hint), maxLines = 1) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onSearch(searchQuery) }),
+                    trailingIcon = {
+                        IconButton(onClick = { onSearch(searchQuery) }) {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = stringResource(id = R.string.search)
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(16.dp))
                 // Stickers are pinned to the cover only; the controls below stay full width.
                 Box(modifier = Modifier.fillMaxWidth()) {
                     Surface(
