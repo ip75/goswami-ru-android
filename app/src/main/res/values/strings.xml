@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="ru">
-    <string name="app_name">Goswami.ru</string>
+    <string name="app_name">goswami.ru</string>
     <string name="app_subtitle">Audio player</string>
     <string name="site_name">goswami.ru</string>
     <string name="app_version">Version %s</string>
-    <string name="about_description">Media player for listening to lectures and collections from goswami.ru</string>
+    <string name="about_description">Media player for listening to lectures of H.H.Bhakti Vigyana Goswami Maharaj from goswami.ru</string>
 
     <!-- Navigation -->
     <string name="back">Back</string>
@@ -37,6 +37,7 @@
     <string name="search_tags">Tags (comma-separated IDs)</string>
     <string name="search_date_from">Date from</string>
     <string name="search_date_to">Date to</string>
+    <string name="search_date_clear">Clear</string>
     <string name="search_with_video">With video only</string>
     <string name="search_order_by">Sort by</string>
     <string name="search_direction">Order</string>

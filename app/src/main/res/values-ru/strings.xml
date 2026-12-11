@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Goswami.ru</string>
+    <string name="app_name">goswami.ru</string>
     <string name="app_subtitle">Аудио плеер</string>
     <string name="site_name">goswami.ru</string>
     <string name="app_version">Версия %s</string>
-    <string name="about_description">Медиаплеер для прослушивания лекций и коллекций с сервера goswami.ru</string>
+    <string name="about_description">Медиаплеер для прослушивания лекций Е.С.Бхакти Вигьяна Госвами Махараджа с сервера goswami.ru</string>
 
     <!-- Navigation -->
     <string name="back">Назад</string>
@@ -28,12 +28,16 @@
     <string name="search">Поиск</string>
     <string name="search_results_for">Результаты: %s</string>
     <string name="no_results">Ничего не найдено</string>
+    <string name="server_unavailable">Сервер недоступен</string>
+    <string name="server_unavailable_hint">Проверьте сетевое подключение</string>
+    <string name="retry">Повторить</string>
     <string name="search_filters_toggle">Фильтры поиска</string>
     <string name="search_title">Название</string>
     <string name="search_collection">Коллекция</string>
     <string name="search_tags">Теги (ID через запятую)</string>
     <string name="search_date_from">Дата от</string>
     <string name="search_date_to">Дата до</string>
+    <string name="search_date_clear">Очистить</string>
     <string name="search_with_video">Только с видео</string>
     <string name="search_order_by">Сортировка</string>
     <string name="search_direction">Порядок</string>

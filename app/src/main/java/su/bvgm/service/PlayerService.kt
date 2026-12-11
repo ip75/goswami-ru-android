@@ -9,6 +9,9 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.extractor.wav.WavExtractor
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import su.bvgm.player.AudioCache
@@ -27,7 +30,14 @@ class PlayerService : MediaSessionService() {
             .setUsage(C.USAGE_MEDIA)
             .build()
 
-        val mediaSourceFactory = DefaultMediaSourceFactory(this)
+        // Try WavExtractor last: RIFF-wrapped MP3 (WAV type 85) is not supported by WavExtractor.
+        val defaultExtractors = DefaultExtractorsFactory()
+        val extractorsFactory = ExtractorsFactory {
+            val all = defaultExtractors.createExtractors()
+            val (wav, rest) = all.partition { it is WavExtractor }
+            (rest + wav).toTypedArray()
+        }
+        val mediaSourceFactory = DefaultMediaSourceFactory(this, extractorsFactory)
             .setDataSourceFactory(AudioCache.dataSourceFactory(this))
 
         player = ExoPlayer.Builder(this)

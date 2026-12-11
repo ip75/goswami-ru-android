@@ -105,7 +105,21 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
 
     // The queue top is the active track; restore it (paused) on launch.
     private fun restorePlayback(context: Context, force: Boolean = false) = viewModelScope.launch {
-        if (!force && (controller?.mediaItemCount ?: 0) > 0) return@launch
+        val c = controller
+        if (!force && (c?.mediaItemCount ?: 0) > 0) {
+            // Session already active (e.g. activity recreated): sync UI state, don't rebind playback.
+            val top = repo.getQueueOnce().firstOrNull()
+            _state.value = _state.value.copy(
+                isPlaying = c?.isPlaying == true,
+                currentTitle = c?.currentMediaItem?.mediaMetadata?.title?.toString()?.takeIf { it.isNotBlank() }
+                    ?: top?.title ?: _state.value.currentTitle,
+                currentMediaId = top?.mediaId ?: _state.value.currentMediaId,
+                currentImageBase64 = top?.imageBase64 ?: _state.value.currentImageBase64,
+                currentDurationMs = top?.durationMs ?: _state.value.currentDurationMs,
+                currentPositionMs = c?.currentPosition?.takeIf { it > 0 } ?: _state.value.currentPositionMs
+            )
+            return@launch
+        }
         val top = skipToPlayableTop()
         if (top != null) {
             playQueueEntity(top, context, resume = true, autoplay = false)

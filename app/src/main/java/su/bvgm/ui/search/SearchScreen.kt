@@ -31,6 +31,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,11 +44,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -98,6 +103,8 @@ fun SearchScreen(
 
     var dateFromText by remember { mutableStateOf("") }
     var dateToText by remember { mutableStateOf("") }
+    var showDateFromPicker by remember { mutableStateOf(false) }
+    var showDateToPicker by remember { mutableStateOf(false) }
 
     var selectedOrderBy by remember { mutableStateOf(OrderBy.none) }
     var selectedDirection by remember { mutableStateOf(Direction.ASC) }
@@ -128,8 +135,11 @@ fun SearchScreen(
 
         if (selectedCollectionId > 0L) builder.collectionId = selectedCollectionId
         if (parsedTags.isNotEmpty()) builder.addAllTags(parsedTags)
-        parseDateSec(dateFromText)?.let { builder.dateFrom = Timestamp.newBuilder().setSeconds(it).build() }
-        parseDateSec(dateToText)?.let { builder.dateTo = Timestamp.newBuilder().setSeconds(it).build() }
+        val fromSec = parseDateSec(dateFromText)
+        val toSec = parseDateSec(dateToText)
+        val (fromS, toS) = if (fromSec != null && toSec != null && fromSec > toSec) toSec to fromSec else fromSec to toSec
+        fromS?.let { builder.dateFrom = Timestamp.newBuilder().setSeconds(it).build() }
+        toS?.let { builder.dateTo = Timestamp.newBuilder().setSeconds(it).build() }
 
         onStartSearch(builder.build())
     }
@@ -261,25 +271,90 @@ fun SearchScreen(
 
                             Spacer(modifier = Modifier.height(8.dp))
 
-                            OutlinedTextField(
-                                value = dateFromText,
-                                onValueChange = { dateFromText = it },
-                                label = { Text(text = stringResource(id = R.string.search_date_from)) },
-                                placeholder = { Text(text = stringResource(id = R.string.search_date_hint)) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    OutlinedTextField(
+                                        value = dateFromText,
+                                        onValueChange = {},
+                                        readOnly = true,
+                                        label = { Text(text = stringResource(id = R.string.search_date_from)) },
+                                        placeholder = { Text(text = stringResource(id = R.string.search_date_hint)) },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        enabled = false,
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                                            disabledBorderColor = MaterialTheme.colorScheme.outline,
+                                            disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            disabledPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    )
+                                    Box(modifier = Modifier.matchParentSize().clickable { showDateFromPicker = true })
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Box(modifier = Modifier.weight(1f)) {
+                                    OutlinedTextField(
+                                        value = dateToText,
+                                        onValueChange = {},
+                                        readOnly = true,
+                                        label = { Text(text = stringResource(id = R.string.search_date_to)) },
+                                        placeholder = { Text(text = stringResource(id = R.string.search_date_hint)) },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        enabled = false,
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                                            disabledBorderColor = MaterialTheme.colorScheme.outline,
+                                            disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            disabledPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    )
+                                    Box(modifier = Modifier.matchParentSize().clickable { showDateToPicker = true })
+                                }
+                            }
 
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            OutlinedTextField(
-                                value = dateToText,
-                                onValueChange = { dateToText = it },
-                                label = { Text(text = stringResource(id = R.string.search_date_to)) },
-                                placeholder = { Text(text = stringResource(id = R.string.search_date_hint)) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            if (showDateFromPicker) {
+                                val initial = parseDateSec(dateFromText)?.times(1000)
+                                val pickerState = rememberDatePickerState(
+                                    initialSelectedDateMillis = initial,
+                                    initialDisplayedMonthMillis = initial
+                                )
+                                DatePickerDialog(
+                                    onDismissRequest = { showDateFromPicker = false },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            pickerState.selectedDateMillis?.let { dateFromText = dateFmt.format(java.util.Date(it)) }
+                                            showDateFromPicker = false
+                                        }) { Text(stringResource(android.R.string.ok)) }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { dateFromText = ""; showDateFromPicker = false }) {
+                                            Text(stringResource(R.string.search_date_clear))
+                                        }
+                                    }
+                                ) { DatePicker(state = pickerState) }
+                            }
+                            if (showDateToPicker) {
+                                val initial = parseDateSec(dateToText)?.times(1000)
+                                val pickerState = rememberDatePickerState(
+                                    initialSelectedDateMillis = initial,
+                                    initialDisplayedMonthMillis = initial
+                                )
+                                DatePickerDialog(
+                                    onDismissRequest = { showDateToPicker = false },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            pickerState.selectedDateMillis?.let { dateToText = dateFmt.format(java.util.Date(it)) }
+                                            showDateToPicker = false
+                                        }) { Text(stringResource(android.R.string.ok)) }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { dateToText = ""; showDateToPicker = false }) {
+                                            Text(stringResource(R.string.search_date_clear))
+                                        }
+                                    }
+                                ) { DatePicker(state = pickerState) }
+                            }
 
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
