@@ -29,6 +29,7 @@ data class PlayerState(
     val currentDurationMs: Long = 0,
     val currentPositionMs: Long = 0,
     val currentMediaId: Long = 0,
+    val currentImageBase64: String = "",
     val isLoading: Boolean = false,
     val error: String? = null
 )
@@ -113,7 +114,7 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
             controller?.clearMediaItems()
             _state.value = _state.value.copy(
                 isPlaying = false, currentTitle = "", currentMediaId = 0,
-                currentDurationMs = 0, currentPositionMs = 0
+                currentImageBase64 = "", currentDurationMs = 0, currentPositionMs = 0
             )
         }
     }
@@ -144,7 +145,8 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
         context: Context,
         startMs: Long = 0,
         autoplay: Boolean = true,
-        durationMs: Long = 0
+        durationMs: Long = 0,
+        imageBase64: String = ""
     ) {
         val playUri = if (localPath.isNotEmpty()) "file://$localPath" else url
         Log.d(TAG, "playUrl: mediaId=$mediaId url='$url' localPath='$localPath' -> playUri=$playUri startMs=$startMs autoplay=$autoplay")
@@ -159,6 +161,7 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
         _state.value = _state.value.copy(
             currentTitle = title,
             currentMediaId = mediaId,
+            currentImageBase64 = imageBase64,
             // Server duration is authoritative: VBR MP3 durations from the decoder are unreliable.
             currentDurationMs = durationMs,
             currentPositionMs = startMs
@@ -175,7 +178,8 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
             context = context,
             startMs = if (resume) item.lastPositionMs else 0,
             autoplay = autoplay,
-            durationMs = item.durationMs
+            durationMs = item.durationMs,
+            imageBase64 = item.imageBase64
         )
         return true
     }
@@ -204,7 +208,8 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
             context = context,
             startMs = audioPositionMs,
             autoplay = true,
-            durationMs = target.durationMs
+            durationMs = target.durationMs,
+            imageBase64 = target.imageBase64
         )
     }
 
@@ -221,6 +226,7 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
                 isPlaying = false,
                 currentTitle = "",
                 currentMediaId = 0,
+                currentImageBase64 = "",
                 currentDurationMs = 0,
                 currentPositionMs = 0
             )
@@ -241,6 +247,7 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
                 isPlaying = false,
                 currentTitle = "",
                 currentMediaId = 0,
+                currentImageBase64 = "",
                 currentDurationMs = 0,
                 currentPositionMs = 0
             )
