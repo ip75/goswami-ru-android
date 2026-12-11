@@ -112,9 +112,9 @@ fun SearchScreen(
         runCatching { dateFmt.parse(it)?.time?.div(1000) }.getOrNull()
     }
 
-    val runSearch: () -> Unit = {
+    val runSearch: (String) -> Unit = { queryText ->
         isFiltersExpanded = false
-        val cleanTitle = title.trim()
+        val cleanTitle = queryText.trim()
         val parsedTags = tagsInput.split(',', ' ', ';')
             .mapNotNull { it.trim().toLongOrNull() }
             .filter { it > 0 }
@@ -136,7 +136,8 @@ fun SearchScreen(
 
     LaunchedEffect(initialQuery) {
         if (initialQuery.isNotEmpty()) {
-            runSearch()
+            title = initialQuery
+            runSearch(initialQuery)
         }
     }
 
@@ -298,7 +299,7 @@ fun SearchScreen(
                             Spacer(modifier = Modifier.height(8.dp))
 
                             Button(
-                                onClick = runSearch,
+                                onClick = { runSearch(title) },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(text = stringResource(id = R.string.search_apply))
@@ -359,7 +360,7 @@ fun SearchScreen(
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(16.dp))
-                                Button(onClick = runSearch) {
+                                Button(onClick = { runSearch(title) }) {
                                     Text(text = stringResource(id = R.string.retry))
                                 }
                             }

@@ -139,7 +139,7 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                         onDeleteNote = { id -> scope.launch { repository.deleteNote(id) } },
                         onNavigate = { route ->
                             when (route) {
-                                NavRoute.Search -> navController.navigate(NavRoute.Search.route)
+                                NavRoute.Search -> navController.navigate(NavRoute.Search.createRoute())
                                 NavRoute.Favourites -> navController.navigate(NavRoute.Favourites.route)
                                 NavRoute.Queue -> navController.navigate(NavRoute.Queue.route)
                                 NavRoute.Settings -> navController.navigate(NavRoute.Settings.route)
@@ -149,7 +149,7 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                             }
                         },
                         onSearch = { query ->
-                            navController.navigate("search?query=$query")
+                            navController.navigate(NavRoute.Search.createRoute(query))
                         },
                         modifier = Modifier.padding(innerPadding)
                     )
@@ -158,10 +158,10 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                     route = NavRoute.Search.route,
                     arguments = listOf(navArgument("query") {
                         type = androidx.navigation.NavType.StringType
-                        nullable = true
+                        defaultValue = ""
                     })
                 ) { backStackEntry ->
-                    val query = backStackEntry.arguments?.getString("query") ?: ""
+                    val query = backStackEntry.arguments?.getString("query").orEmpty()
                     var collections by remember { mutableStateOf(emptyList<Pair<Long, String>>()) }
                     LaunchedEffect(Unit) {
                         val list = mutableListOf<Pair<Long, String>>()
