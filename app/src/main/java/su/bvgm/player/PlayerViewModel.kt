@@ -189,6 +189,23 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
         playQueueEntity(item, context, resume = true)
     }
 
+    fun playNote(mediaId: Long, audioPositionMs: Long, context: Context) = viewModelScope.launch {
+        saveCurrentTrackPosition()
+        controller?.pause()
+        val target = repo.promoteMediaToQueueTop(mediaId) ?: return@launch
+        if (target.fileUrl.isEmpty() && target.localPath.isEmpty()) return@launch
+        playUrl(
+            url = target.fileUrl,
+            localPath = target.localPath,
+            title = target.title,
+            mediaId = target.mediaId,
+            context = context,
+            startMs = audioPositionMs,
+            autoplay = true,
+            durationMs = target.durationMs
+        )
+    }
+
     private suspend fun onTrackEnded() {
         // Finished track restarts from the beginning next time.
         _state.value.currentMediaId.takeIf { it != 0L }?.let { repo.updateQueueLastPosition(it, 0) }

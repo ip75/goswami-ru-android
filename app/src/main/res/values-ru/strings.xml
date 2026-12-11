@@ -91,6 +91,7 @@
     <string name="play_from_timestamp">Играть отсюда</string>
     <string name="note_copy">Копировать</string>
     <string name="note_copied">Заметка скопирована</string>
+    <string name="play_from_note">Играть с заметки</string>
     <string name="note_edit">Редактировать</string>
     <string name="note_number">Номер</string>
     <string name="note_color">Цвет</string>

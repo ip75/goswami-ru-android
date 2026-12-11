@@ -94,6 +94,7 @@
     <string name="play_from_timestamp">Play from here</string>
     <string name="note_copy">Copy</string>
     <string name="note_copied">Note copied</string>
+    <string name="play_from_note">Play from note</string>
     <string name="note_edit">Edit</string>
     <string name="note_number">Number</string>
     <string name="note_color">Color</string>

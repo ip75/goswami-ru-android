@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -64,7 +65,8 @@ import java.io.OutputStreamWriter
 fun TrackNotesScreen(
     notes: List<TrackNoteEntity>,
     repository: MediaRepository,
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    onPlayNote: (TrackNoteEntity) -> Unit = {}
 ) {
     val context = LocalContext.current
     val coroutineScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
@@ -139,6 +141,7 @@ fun TrackNotesScreen(
                 items(notes, key = { it.id }) { note ->
                     TrackNoteItemCard(
                         note = note,
+                        onPlay = { onPlayNote(note) },
                         onEdit = { noteToEdit = note },
                         onDelete = { noteToDelete = note }
                     )
@@ -207,6 +210,7 @@ private suspend fun importNotes(
 @Composable
 fun TrackNoteItemCard(
     note: TrackNoteEntity,
+    onPlay: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -226,7 +230,7 @@ fun TrackNoteItemCard(
                     onClick = onEdit,
                     onLongClick = onDelete
                 )
-                .padding(12.dp),
+                .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -256,6 +260,14 @@ fun TrackNoteItemCard(
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            IconButton(onClick = onPlay) {
+                Icon(
+                    imageVector = Icons.Default.PlayArrow,
+                    contentDescription = stringResource(id = R.string.play_from_note),
+                    tint = MaterialTheme.colorScheme.primary
                 )
             }
         }

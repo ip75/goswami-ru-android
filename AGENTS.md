@@ -177,7 +177,11 @@ Before reporting a task as finished, run:
   - **Edit** button (pencil icon — allows modifying the note's text, color, or number).
   - **Delete** button (trash icon — removes the note from the local database).
 
-### 4. Backup & Restore (Settings)
+### 4. Track Notes Screen (list)
+- Shows all notes across tracks as a list (time, track title, note text).
+- Each note has a **Play from note** action (play icon): it pauses the current player and saves the current track's playback position, promotes the note's track to the top of the **Queue** (or inserts it there if missing), then opens the player and starts playback from the note's `audioPosition`.
+
+### 5. Backup & Restore (Settings)
 - The Settings screen provides **Backup** and **Restore** actions (SAF document picker, JSON file `bvgm-backup.json`).
 - Each action shows 2 independent checkboxes: **App settings** and **Notes, queue & favorites** (both on by default; action requires at least one).
 - **App settings** covers `AppSettings` (server host/port/TLS, download path, saved playback positions in settings).

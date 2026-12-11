@@ -250,6 +250,22 @@ class MediaRepository(private val context: Context) {
         target.copy(position = 0)
     }
 
+    suspend fun promoteMediaToQueueTop(mediaId: Long): QueueEntity? = withContext(Dispatchers.IO) {
+        val all = queueDao.getAllOnce()
+        val existing = all.find { it.mediaId == mediaId && !it.isCollection }
+        val source = existing ?: favDao.getAllOnce().find { it.mediaId == mediaId && !it.isCollection }?.let { fav ->
+            QueueEntity(
+                mediaId = fav.mediaId, isCollection = false, position = 0,
+                title = fav.title, fileUrl = fav.fileUrl, localPath = fav.localPath,
+                imageBase64 = fav.imageBase64, durationMs = fav.durationMs,
+                lastPositionMs = fav.lastPositionMs
+            )
+        } ?: return@withContext null
+        val target = source.copy(position = 0)
+        reassignQueuePositions(target, all)
+        target
+    }
+
     suspend fun playFavouriteNow(fav: FavouriteEntity): QueueEntity = withContext(Dispatchers.IO) {
         val all = queueDao.getAllOnce()
         val existing = all.find { it.mediaId == fav.mediaId && it.isCollection == fav.isCollection }

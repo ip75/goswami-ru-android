@@ -266,7 +266,11 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                     TrackNotesScreen(
                         notes = notes,
                         repository = repository,
-                        onBackClick = { navController.popBackStack() }
+                        onBackClick = { navController.popBackStack() },
+                        onPlayNote = { note ->
+                            playerVM.playNote(note.mediaId, note.audioPosition, activity)
+                            navController.popBackStack(NavRoute.Main.route, inclusive = false)
+                        }
                     )
                 }
             }
