@@ -84,11 +84,17 @@ interface FavouritesDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(item: FavouriteEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<FavouriteEntity>)
+
     @Delete
     suspend fun delete(item: FavouriteEntity)
 
     @Query("DELETE FROM favourites WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM favourites")
+    suspend fun deleteAll()
 
     @Query("UPDATE favourites SET position = :pos WHERE id = :id")
     suspend fun updatePosition(id: Long, pos: Int)
@@ -119,6 +125,9 @@ interface QueueDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(item: QueueEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<QueueEntity>)
 
     @Delete
     suspend fun delete(item: QueueEntity)
@@ -175,11 +184,17 @@ interface TrackNotesDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(note: TrackNoteEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<TrackNoteEntity>)
+
     @Delete
     suspend fun delete(note: TrackNoteEntity)
 
     @Query("DELETE FROM track_notes WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM track_notes")
+    suspend fun deleteAll()
 
     @Update
     suspend fun update(note: TrackNoteEntity)

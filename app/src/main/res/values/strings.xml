@@ -99,5 +99,16 @@
     <string name="note_color">Color</string>
     <string name="note_text">Text</string>
     <string name="close">Close</string>
+
+    <!-- Backup / Restore -->
+    <string name="backup_restore">Backup &amp; restore</string>
+    <string name="backup">Backup</string>
+    <string name="restore">Restore</string>
+    <string name="backup_settings">App settings</string>
+    <string name="backup_library">Notes, queue &amp; favorites</string>
+    <string name="backup_success">Backup saved</string>
+    <string name="backup_failed">Backup failed</string>
+    <string name="restore_success">Restore completed</string>
+    <string name="restore_failed">Restore failed</string>
 </resources>
 

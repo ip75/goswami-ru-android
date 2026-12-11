@@ -101,14 +101,28 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
     }
 
     // The queue top is the active track; restore it (paused) on launch.
-    private fun restorePlayback(context: Context) = viewModelScope.launch {
-        if ((controller?.mediaItemCount ?: 0) > 0) return@launch
-        val top = repo.getQueueOnce().firstOrNull() ?: return@launch
-        playQueueEntity(top, context, resume = true, autoplay = false)
+    private fun restorePlayback(context: Context, force: Boolean = false) = viewModelScope.launch {
+        if (!force && (controller?.mediaItemCount ?: 0) > 0) return@launch
+        val top = repo.getQueueOnce().firstOrNull()
+        val playable = top != null && !top.isCollection &&
+            (top.fileUrl.isNotEmpty() || top.localPath.isNotEmpty())
+        if (playable) {
+            playQueueEntity(top!!, context, resume = true, autoplay = false)
+        } else {
+            controller?.stop()
+            controller?.clearMediaItems()
+            _state.value = _state.value.copy(
+                isPlaying = false, currentTitle = "", currentMediaId = 0,
+                currentDurationMs = 0, currentPositionMs = 0
+            )
+        }
     }
 
     // Queue became non-empty while the player is idle: bind the top item to the player.
-    fun ensureQueueTopLoaded(context: Context) = restorePlayback(context)
+    fun ensureQueueTopLoaded(context: Context) = restorePlayback(context, force = false)
+
+    // After restore/import the queue may have been replaced; rebind player to the new top.
+    fun rebindQueueTop(context: Context) = restorePlayback(context, force = true)
 
     fun playUrl(
         url: String,

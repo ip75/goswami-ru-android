@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 import su.bvgm.MediaFilter
 import su.bvgm.data.db.*
 import su.bvgm.data.model.*
@@ -379,6 +381,170 @@ class MediaRepository(private val context: Context) {
     suspend fun importNotes(notes: List<TrackNoteEntity>) = withContext(Dispatchers.IO) {
         notes.forEach { notesDao.insert(it.copy(id = 0)) }
     }
+
+    // ── Backup / Restore ──────────────────────────────────────────────────────
+
+    suspend fun exportBackup(includeSettings: Boolean, includeLibrary: Boolean): String =
+        withContext(Dispatchers.IO) {
+            val root = JSONObject()
+            root.put("format", "bvgm-backup")
+            root.put("version", 1)
+            root.put("exportedAt", System.currentTimeMillis())
+
+            if (includeSettings) {
+                val s = getSettings()
+                val js = JSONObject()
+                js.put("downloadPath", s.downloadPath)
+                js.put("serverHost", s.serverHost)
+                js.put("serverPort", s.serverPort)
+                js.put("useTls", s.useTls)
+                js.put("currentQueuePosition", s.currentQueuePosition)
+                js.put("currentFavPosition", s.currentFavPosition)
+                js.put("currentPlaybackMs", s.currentPlaybackMs)
+                root.put("settings", js)
+            }
+
+            if (includeLibrary) {
+                val qArr = JSONArray()
+                queueDao.getAllOnce().forEach { q ->
+                    val o = JSONObject()
+                    o.put("mediaId", q.mediaId)
+                    o.put("isCollection", q.isCollection)
+                    o.put("position", q.position)
+                    o.put("title", q.title)
+                    o.put("fileUrl", q.fileUrl)
+                    o.put("localPath", q.localPath)
+                    o.put("imageBase64", q.imageBase64)
+                    o.put("durationMs", q.durationMs)
+                    o.put("lastPositionMs", q.lastPositionMs)
+                    qArr.put(o)
+                }
+                root.put("queue", qArr)
+
+                val fArr = JSONArray()
+                favDao.getAllOnce().forEach { f ->
+                    val o = JSONObject()
+                    o.put("mediaId", f.mediaId)
+                    o.put("isCollection", f.isCollection)
+                    o.put("position", f.position)
+                    o.put("title", f.title)
+                    o.put("fileUrl", f.fileUrl)
+                    o.put("localPath", f.localPath)
+                    o.put("imageBase64", f.imageBase64)
+                    o.put("durationMs", f.durationMs)
+                    o.put("lastPositionMs", f.lastPositionMs)
+                    fArr.put(o)
+                }
+                root.put("favourites", fArr)
+
+                val nArr = JSONArray()
+                notesDao.getAllOnce().forEach { n ->
+                    val o = JSONObject()
+                    o.put("mediaId", n.mediaId)
+                    o.put("mediaTitle", n.mediaTitle)
+                    o.put("number", n.number)
+                    o.put("color", n.color)
+                    o.put("audioPosition", n.audioPosition)
+                    o.put("text", n.text)
+                    o.put("createdAt", n.createdAt)
+                    nArr.put(o)
+                }
+                root.put("trackNotes", nArr)
+            }
+
+            root.toString()
+        }
+
+    suspend fun importBackup(json: String, restoreSettings: Boolean, restoreLibrary: Boolean) =
+        withContext(Dispatchers.IO) {
+            val root = JSONObject(json)
+            require(root.optString("format") == "bvgm-backup") { "Unsupported backup format" }
+
+            if (restoreSettings && root.has("settings")) {
+                val js = root.getJSONObject("settings")
+                val current = getSettings()
+                saveSettings(
+                    current.copy(
+                        downloadPath = js.optString("downloadPath", current.downloadPath),
+                        serverHost = js.optString("serverHost", current.serverHost),
+                        serverPort = js.optInt("serverPort", current.serverPort),
+                        useTls = js.optBoolean("useTls", current.useTls),
+                        currentQueuePosition = js.optInt("currentQueuePosition", current.currentQueuePosition),
+                        currentFavPosition = js.optInt("currentFavPosition", current.currentFavPosition),
+                        currentPlaybackMs = js.optLong("currentPlaybackMs", current.currentPlaybackMs)
+                    )
+                )
+            }
+
+            if (restoreLibrary) {
+                if (root.has("queue")) {
+                    val arr = root.getJSONArray("queue")
+                    val items = ArrayList<QueueEntity>(arr.length())
+                    for (i in 0 until arr.length()) {
+                        val o = arr.getJSONObject(i)
+                        items.add(
+                            QueueEntity(
+                                mediaId = o.optLong("mediaId"),
+                                isCollection = o.optBoolean("isCollection"),
+                                position = o.optInt("position", i),
+                                title = o.optString("title"),
+                                fileUrl = o.optString("fileUrl"),
+                                localPath = o.optString("localPath"),
+                                imageBase64 = o.optString("imageBase64"),
+                                durationMs = o.optLong("durationMs"),
+                                lastPositionMs = o.optLong("lastPositionMs")
+                            )
+                        )
+                    }
+                    queueDao.deleteAll()
+                    if (items.isNotEmpty()) queueDao.insertAll(items)
+                }
+
+                if (root.has("favourites")) {
+                    val arr = root.getJSONArray("favourites")
+                    val items = ArrayList<FavouriteEntity>(arr.length())
+                    for (i in 0 until arr.length()) {
+                        val o = arr.getJSONObject(i)
+                        items.add(
+                            FavouriteEntity(
+                                mediaId = o.optLong("mediaId"),
+                                isCollection = o.optBoolean("isCollection"),
+                                position = o.optInt("position", i),
+                                title = o.optString("title"),
+                                fileUrl = o.optString("fileUrl"),
+                                localPath = o.optString("localPath"),
+                                imageBase64 = o.optString("imageBase64"),
+                                durationMs = o.optLong("durationMs"),
+                                lastPositionMs = o.optLong("lastPositionMs")
+                            )
+                        )
+                    }
+                    favDao.deleteAll()
+                    if (items.isNotEmpty()) favDao.insertAll(items)
+                }
+
+                if (root.has("trackNotes")) {
+                    val arr = root.getJSONArray("trackNotes")
+                    val items = ArrayList<TrackNoteEntity>(arr.length())
+                    for (i in 0 until arr.length()) {
+                        val o = arr.getJSONObject(i)
+                        items.add(
+                            TrackNoteEntity(
+                                mediaId = o.optLong("mediaId"),
+                                mediaTitle = o.optString("mediaTitle"),
+                                number = o.optInt("number"),
+                                color = o.optLong("color", DEFAULT_NOTE_COLOR),
+                                audioPosition = o.optLong("audioPosition"),
+                                text = o.optString("text"),
+                                createdAt = o.optLong("createdAt", System.currentTimeMillis())
+                            )
+                        )
+                    }
+                    notesDao.deleteAll()
+                    if (items.isNotEmpty()) notesDao.insertAll(items)
+                }
+            }
+        }
 
     // ── File utils ────────────────────────────────────────────────────────────
 

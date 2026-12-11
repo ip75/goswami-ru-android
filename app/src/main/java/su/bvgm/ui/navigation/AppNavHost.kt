@@ -202,7 +202,8 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                             scope.launch { repository.saveSettings(settings) }
                         },
                         onNavigateUp = { navController.popBackStack() },
-                        modifier = Modifier.padding(innerPadding)
+                        modifier = Modifier.padding(innerPadding),
+                        onLibraryRestored = { playerVM.rebindQueueTop(activity) }
                     )
                 }
                 composable(NavRoute.Favourites.route) {

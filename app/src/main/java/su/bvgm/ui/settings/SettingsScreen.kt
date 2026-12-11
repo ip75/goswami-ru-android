@@ -1,7 +1,13 @@
 package su.bvgm.ui.settings
 
+import android.app.Activity
+import android.content.Context
+import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,6 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -23,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,19 +40,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import androidx.documentfile.provider.DocumentFile
-import android.app.Activity
-import android.content.Context
-import android.net.Uri
-import android.widget.Toast
-import androidx.appcompat.app.AppCompatDelegate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import su.bvgm.R
 import su.bvgm.data.model.AppSettings
 import su.bvgm.data.repository.MediaRepository
 import su.bvgm.ui.theme.BvgmTheme
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 
 private const val DEFAULT_PORT = 443
 
@@ -54,8 +57,10 @@ fun SettingsScreen(
     onSave: (AppSettings) -> Unit,
     onNavigateUp: () -> Unit,
     modifier: Modifier = Modifier,
+    onLibraryRestored: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var settings by remember { mutableStateOf<AppSettings?>(null) }
     var host by remember { mutableStateOf("") }
     var port by remember { mutableStateOf("") }
@@ -69,7 +74,12 @@ fun SettingsScreen(
     )
     var selectedLanguageLabel by remember { mutableStateOf(langs.first().first) }
 
-    val coroutineScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
+    var showBackupDialog by remember { mutableStateOf(false) }
+    var showRestoreDialog by remember { mutableStateOf(false) }
+    var backupSettings by remember { mutableStateOf(true) }
+    var backupLibrary by remember { mutableStateOf(true) }
+    var restoreSettings by remember { mutableStateOf(true) }
+    var restoreLibrary by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
         val s = repository.getSettings()
@@ -87,12 +97,55 @@ fun SettingsScreen(
             val docFile = DocumentFile.fromTreeUri(context, selectedUri) ?: return@let
             val path = getRealPath(context, selectedUri) ?: selectedUri.toString()
             downloadPath = path
-            coroutineScope.launch {
+            scope.launch {
                 try {
                     repository.changeDownloadPath(path)
                     Toast.makeText(context, R.string.path_changed_files_moved, Toast.LENGTH_LONG).show()
                 } catch (e: Exception) {
                     Toast.makeText(context, e.message ?: "Unknown error", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val incSettings = backupSettings
+        val incLibrary = backupLibrary
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val json = repository.exportBackup(incSettings, incLibrary)
+                context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
+                    ?: error("Cannot open output stream")
+            }.onSuccess {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(context, R.string.backup_success, Toast.LENGTH_LONG).show()
+                }
+            }.onFailure {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(context, R.string.backup_failed, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val doSettings = restoreSettings
+        val doLibrary = restoreLibrary
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val json = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("Cannot open input stream")
+                repository.importBackup(json, doSettings, doLibrary)
+            }.onSuccess {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(context, R.string.restore_success, Toast.LENGTH_LONG).show()
+                    if (doLibrary) onLibraryRestored()
+                }
+            }.onFailure {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(context, R.string.restore_failed, Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -143,7 +196,7 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                androidx.compose.foundation.layout.Row(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -167,7 +220,7 @@ fun SettingsScreen(
                     text = downloadPath
                 )
 
-                androidx.compose.material3.TextButton(
+                TextButton(
                     onClick = { pickDir.launch(null) },
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -176,7 +229,25 @@ fun SettingsScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                androidx.compose.material3.TextButton(
+                Text(text = stringResource(R.string.backup_restore))
+
+                TextButton(
+                    onClick = { showBackupDialog = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(text = stringResource(R.string.backup))
+                }
+
+                TextButton(
+                    onClick = { showRestoreDialog = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(text = stringResource(R.string.restore))
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                TextButton(
                     onClick = {
                         val portVal = port.toIntOrNull() ?: DEFAULT_PORT
                         val current = settings
@@ -201,6 +272,76 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (showBackupDialog) {
+        AlertDialog(
+            onDismissRequest = { showBackupDialog = false },
+            title = { Text(text = stringResource(R.string.backup)) },
+            text = {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = backupSettings, onCheckedChange = { backupSettings = it })
+                        Text(text = stringResource(R.string.backup_settings))
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = backupLibrary, onCheckedChange = { backupLibrary = it })
+                        Text(text = stringResource(R.string.backup_library))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showBackupDialog = false
+                        backupLauncher.launch("bvgm-backup.json")
+                    },
+                    enabled = backupSettings || backupLibrary
+                ) {
+                    Text(text = stringResource(R.string.backup))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBackupDialog = false }) {
+                    Text(text = stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showRestoreDialog) {
+        AlertDialog(
+            onDismissRequest = { showRestoreDialog = false },
+            title = { Text(text = stringResource(R.string.restore)) },
+            text = {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = restoreSettings, onCheckedChange = { restoreSettings = it })
+                        Text(text = stringResource(R.string.backup_settings))
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = restoreLibrary, onCheckedChange = { restoreLibrary = it })
+                        Text(text = stringResource(R.string.backup_library))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showRestoreDialog = false
+                        restoreLauncher.launch(arrayOf("application/json", "*/*"))
+                    },
+                    enabled = restoreSettings || restoreLibrary
+                ) {
+                    Text(text = stringResource(R.string.restore))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRestoreDialog = false }) {
+                    Text(text = stringResource(R.string.cancel))
+                }
+            }
+        )
     }
 }
 

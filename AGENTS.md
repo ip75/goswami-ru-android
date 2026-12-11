@@ -177,3 +177,10 @@ Before reporting a task as finished, run:
   - **Edit** button (pencil icon — allows modifying the note's text, color, or number).
   - **Delete** button (trash icon — removes the note from the local database).
 
+### 4. Backup & Restore (Settings)
+- The Settings screen provides **Backup** and **Restore** actions (SAF document picker, JSON file `bvgm-backup.json`).
+- Each action shows 2 independent checkboxes: **App settings** and **Notes, queue & favorites** (both on by default; action requires at least one).
+- **App settings** covers `AppSettings` (server host/port/TLS, download path, saved playback positions in settings).
+- **Notes, queue & favorites** covers the `track_notes`, `queue`, and `favourites` tables (sticker notes with their audio position/color/text, and the ordered queue/favorites with `lastPositionMs`).
+- Backup exports selected sections to a JSON file (`format=bvgm-backup`, versioned). Restore reads a backup JSON and replaces the selected sections (library sections are cleared then inserted). Unknown JSON fields are ignored.
+
