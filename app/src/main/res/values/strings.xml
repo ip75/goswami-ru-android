@@ -110,5 +110,8 @@
     <string name="backup_failed">Backup failed</string>
     <string name="restore_success">Restore completed</string>
     <string name="restore_failed">Restore failed</string>
+    <string name="download_path_unresolved">Cannot resolve selected folder to a local path. Previous path kept.</string>
+    <string name="search_date_hint">dd.MM.yyyy</string>
+    <string name="search_load_more_failed">Could not load more results</string>
 </resources>
 

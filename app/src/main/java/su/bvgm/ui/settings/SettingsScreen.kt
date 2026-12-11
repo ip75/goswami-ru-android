@@ -1,6 +1,5 @@
 package su.bvgm.ui.settings
 
-import android.app.Activity
 import android.content.Context
 import android.net.Uri
 import android.widget.Toast
@@ -18,8 +17,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -72,7 +75,8 @@ fun SettingsScreen(
         stringResource(R.string.lang_ru) to "ru",
         stringResource(R.string.lang_en) to "en",
     )
-    var selectedLanguageLabel by remember { mutableStateOf(langs.first().first) }
+    var selectedLanguageTag by remember { mutableStateOf("") }
+    var langExpanded by remember { mutableStateOf(false) }
 
     var showBackupDialog by remember { mutableStateOf(false) }
     var showRestoreDialog by remember { mutableStateOf(false) }
@@ -89,13 +93,16 @@ fun SettingsScreen(
         useTls = s.useTls
         downloadPath = s.downloadPath.ifEmpty { repository.defaultDownloadDir() }
         val current = AppCompatDelegate.getApplicationLocales().toLanguageTags()
-        selectedLanguageLabel = langs.firstOrNull { it.second == current }?.first ?: langs.first().first
+        selectedLanguageTag = langs.firstOrNull { it.second == current }?.second ?: ""
     }
 
     val pickDir = rememberLauncherForActivityResult(OpenDocumentTree()) { uri ->
         uri?.let { selectedUri ->
-            val docFile = DocumentFile.fromTreeUri(context, selectedUri) ?: return@let
-            val path = getRealPath(context, selectedUri) ?: selectedUri.toString()
+            val path = getRealPath(context, selectedUri)
+            if (path == null) {
+                Toast.makeText(context, R.string.download_path_unresolved, Toast.LENGTH_LONG).show()
+                return@let
+            }
             downloadPath = path
             scope.launch {
                 try {
@@ -166,15 +173,34 @@ fun SettingsScreen(
                     .padding(24.dp)
                     .verticalScroll(rememberScrollState())
             ) {
-                Text(
-                    text = stringResource(R.string.language)
-                )
-                OutlinedTextField(
-                    value = selectedLanguageLabel,
-                    onValueChange = { selectedLanguageLabel = it },
-                    label = { Text(text = stringResource(R.string.language)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Text(text = stringResource(R.string.language))
+                val selectedLanguageLabel = langs.firstOrNull { it.second == selectedLanguageTag }?.first
+                    ?: langs.first().first
+                ExposedDropdownMenuBox(
+                    expanded = langExpanded,
+                    onExpandedChange = { langExpanded = !langExpanded }
+                ) {
+                    OutlinedTextField(
+                        value = selectedLanguageLabel,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text(text = stringResource(R.string.language)) },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = langExpanded) },
+                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                    )
+                    ExposedDropdownMenu(expanded = langExpanded, onDismissRequest = { langExpanded = false }) {
+                        langs.forEach { (label, tag) ->
+                            DropdownMenuItem(
+                                text = { Text(label) },
+                                onClick = {
+                                    selectedLanguageTag = tag
+                                    langExpanded = false
+                                    AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
+                                }
+                            )
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(24.dp))
 

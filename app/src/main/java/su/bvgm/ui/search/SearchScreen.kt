@@ -96,16 +96,20 @@ fun SearchScreen(
     var tagsInput by remember { mutableStateOf("") }
     var withVideo by remember { mutableStateOf(false) }
 
-    var dateFromSec by remember { mutableStateOf<Long?>(null) }
-    var dateToSec by remember { mutableStateOf<Long?>(null) }
+    var dateFromText by remember { mutableStateOf("") }
+    var dateToText by remember { mutableStateOf("") }
 
     var selectedOrderBy by remember { mutableStateOf(OrderBy.none) }
     var selectedDirection by remember { mutableStateOf(Direction.ASC) }
 
     val dateFmt = remember {
         java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.getDefault()).apply {
+            isLenient = false
             timeZone = java.util.TimeZone.getTimeZone("UTC")
         }
+    }
+    fun parseDateSec(text: String): Long? = text.trim().takeIf { it.isNotEmpty() }?.let {
+        runCatching { dateFmt.parse(it)?.time?.div(1000) }.getOrNull()
     }
 
     val runSearch: () -> Unit = {
@@ -124,8 +128,8 @@ fun SearchScreen(
 
         if (selectedCollectionId > 0L) builder.collectionId = selectedCollectionId
         if (parsedTags.isNotEmpty()) builder.addAllTags(parsedTags)
-        dateFromSec?.let { builder.dateFrom = Timestamp.newBuilder().setSeconds(it).build() }
-        dateToSec?.let { builder.dateTo = Timestamp.newBuilder().setSeconds(it).build() }
+        parseDateSec(dateFromText)?.let { builder.dateFrom = Timestamp.newBuilder().setSeconds(it).build() }
+        parseDateSec(dateToText)?.let { builder.dateTo = Timestamp.newBuilder().setSeconds(it).build() }
 
         onStartSearch(builder.build())
     }
@@ -256,34 +260,22 @@ fun SearchScreen(
 
                             Spacer(modifier = Modifier.height(8.dp))
 
-                            Text(
-                                text = stringResource(id = R.string.search_date_from),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                            )
                             OutlinedTextField(
-                                value = dateFromSec?.let { dateFmt.format(it * 1000) } ?: "",
-                                onValueChange = {
-                                    dateFromSec = null // simple text field, date parsing skipped
-                                },
+                                value = dateFromText,
+                                onValueChange = { dateFromText = it },
                                 label = { Text(text = stringResource(id = R.string.search_date_from)) },
+                                placeholder = { Text(text = stringResource(id = R.string.search_date_hint)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
 
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
 
-                            Text(
-                                text = stringResource(id = R.string.search_date_to),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                            )
                             OutlinedTextField(
-                                value = dateToSec?.let { dateFmt.format(it * 1000) } ?: "",
-                                onValueChange = {
-                                    dateToSec = null // simple text field, date parsing skipped
-                                },
+                                value = dateToText,
+                                onValueChange = { dateToText = it },
                                 label = { Text(text = stringResource(id = R.string.search_date_to)) },
+                                placeholder = { Text(text = stringResource(id = R.string.search_date_hint)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -394,7 +386,7 @@ fun SearchScreen(
                             }
 
                             LaunchedEffect(shouldLoadMore) {
-                                if (shouldLoadMore && uiStateValue.hasMore) {
+                                if (shouldLoadMore && uiStateValue.hasMore && uiStateValue.loadMoreError == null) {
                                     onLoadNextPage()
                                 }
                             }
@@ -410,6 +402,24 @@ fun SearchScreen(
                                         onAddToQueue = { onAddToQueue(item) },
                                         onAddToFavourites = { onAddToFavourites(item) }
                                     )
+                                }
+                                if (uiStateValue.loadMoreError != null) {
+                                    item {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            Text(
+                                                text = stringResource(id = R.string.search_load_more_failed),
+                                                color = MaterialTheme.colorScheme.error,
+                                                style = MaterialTheme.typography.bodyMedium
+                                            )
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            OutlinedButton(onClick = onLoadNextPage) {
+                                                Text(text = stringResource(id = R.string.retry))
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

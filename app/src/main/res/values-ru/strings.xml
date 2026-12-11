@@ -107,6 +107,9 @@
     <string name="backup_failed">Не удалось создать резервную копию</string>
     <string name="restore_success">Восстановление завершено</string>
     <string name="restore_failed">Не удалось восстановить данные</string>
+    <string name="download_path_unresolved">Не удалось определить локальный путь к выбранной папке. Оставлен прежний путь.</string>
+    <string name="search_date_hint">дд.мм.гггг</string>
+    <string name="search_load_more_failed">Не удалось загрузить ещё результаты</string>
 </resources>
 
 

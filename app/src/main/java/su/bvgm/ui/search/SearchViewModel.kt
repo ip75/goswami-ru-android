@@ -22,7 +22,12 @@ import io.grpc.StatusException
 sealed interface SearchUiState {
     object Idle : SearchUiState
     object Loading : SearchUiState
-    data class Success(val items: List<SearchResultItem>, val hasMore: Boolean = false, val isAppending: Boolean = false) : SearchUiState
+    data class Success(
+        val items: List<SearchResultItem>,
+        val hasMore: Boolean = false,
+        val isAppending: Boolean = false,
+        val loadMoreError: String? = null
+    ) : SearchUiState
     data class Error(val message: String, val isServerUnavailable: Boolean = false) : SearchUiState
 }
 
@@ -87,11 +92,17 @@ class SearchViewModel(private val repo: MediaRepository) : ViewModel() {
             } catch (e: Exception) {
                 if (e !is CancellationException) {
                     val code = (e as? StatusException)?.status?.code
-                    _uiState.value = SearchUiState.Error(
-                        message = e.message ?: "Error searching media",
-                        isServerUnavailable = code == Status.Code.UNAVAILABLE ||
-                            code == Status.Code.DEADLINE_EXCEEDED
-                    )
+                    val msg = e.message ?: "Error searching media"
+                    val unavailable = code == Status.Code.UNAVAILABLE || code == Status.Code.DEADLINE_EXCEEDED
+                    _uiState.value = if (!isInitial && currentItems.isNotEmpty()) {
+                        SearchUiState.Success(
+                            items = currentItems.toList(),
+                            hasMore = !isEndReached,
+                            loadMoreError = msg
+                        )
+                    } else {
+                        SearchUiState.Error(message = msg, isServerUnavailable = unavailable)
+                    }
                 }
             } finally {
                 isFetchingPage = false
