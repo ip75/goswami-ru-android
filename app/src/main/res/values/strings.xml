@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="ru">
-    <string name="app_name">BVGM.SU</string>
+    <string name="app_name">Goswami.ru</string>
     <string name="app_subtitle">Audio player</string>
     <string name="site_name">goswami.ru</string>
     <string name="app_version">Version %s</string>
-    <string name="about_description">Media player for listening to lectures and collections from bvgm.su</string>
+    <string name="about_description">Media player for listening to lectures and collections from goswami.ru</string>
 
     <!-- Navigation -->
     <string name="back">Back</string>

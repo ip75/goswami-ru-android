@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">BVGM.SU</string>
+    <string name="app_name">Goswami.ru</string>
     <string name="app_subtitle">Аудио плеер</string>
     <string name="site_name">goswami.ru</string>
     <string name="app_version">Версия %s</string>
-    <string name="about_description">Медиаплеер для прослушивания лекций и коллекций с сервера bvgm.su</string>
+    <string name="about_description">Медиаплеер для прослушивания лекций и коллекций с сервера goswami.ru</string>
 
     <!-- Navigation -->
     <string name="back">Назад</string>

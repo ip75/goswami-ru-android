@@ -67,7 +67,7 @@ fun AboutScreen(
             verticalArrangement = Arrangement.Center
         ) {
             Icon(
-                painter = painterResource(id = R.drawable.ic_music_note),
+                painter = painterResource(id = R.drawable.ic_goswami_logo),
                 contentDescription = null,
                 modifier = Modifier.size(80.dp),
                 tint = MaterialTheme.colorScheme.primary
