@@ -103,11 +103,9 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
     // The queue top is the active track; restore it (paused) on launch.
     private fun restorePlayback(context: Context, force: Boolean = false) = viewModelScope.launch {
         if (!force && (controller?.mediaItemCount ?: 0) > 0) return@launch
-        val top = repo.getQueueOnce().firstOrNull()
-        val playable = top != null && !top.isCollection &&
-            (top.fileUrl.isNotEmpty() || top.localPath.isNotEmpty())
-        if (playable) {
-            playQueueEntity(top!!, context, resume = true, autoplay = false)
+        val top = skipToPlayableTop()
+        if (top != null) {
+            playQueueEntity(top, context, resume = true, autoplay = false)
         } else {
             controller?.stop()
             controller?.clearMediaItems()
@@ -115,6 +113,18 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
                 isPlaying = false, currentTitle = "", currentMediaId = 0,
                 currentDurationMs = 0, currentPositionMs = 0
             )
+        }
+    }
+
+    private fun QueueEntity.isPlayable(): Boolean =
+        !isCollection && (fileUrl.isNotEmpty() || localPath.isNotEmpty())
+
+    // Drop non-playable heads (e.g. collections) so the queue top is always a playable track.
+    private suspend fun skipToPlayableTop(): QueueEntity? {
+        while (true) {
+            val top = repo.getQueueOnce().firstOrNull() ?: return null
+            if (top.isPlayable()) return top
+            repo.popQueue()
         }
     }
 
@@ -153,8 +163,8 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
         )
     }
 
-    fun playQueueEntity(item: QueueEntity, context: Context, resume: Boolean = true, autoplay: Boolean = true) {
-        if (item.isCollection || (item.fileUrl.isEmpty() && item.localPath.isEmpty())) return
+    fun playQueueEntity(item: QueueEntity, context: Context, resume: Boolean = true, autoplay: Boolean = true): Boolean {
+        if (!item.isPlayable()) return false
         playUrl(
             url = item.fileUrl,
             localPath = item.localPath,
@@ -165,6 +175,7 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
             autoplay = autoplay,
             durationMs = item.durationMs
         )
+        return true
     }
 
     fun playQueueItem(queueItem: QueueEntity, context: Context) {
@@ -182,7 +193,7 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
         // Finished track restarts from the beginning next time.
         _state.value.currentMediaId.takeIf { it != 0L }?.let { repo.updateQueueLastPosition(it, 0) }
         repo.popQueue()
-        val next = repo.getQueueOnce().firstOrNull()
+        val next = skipToPlayableTop()
         val ctx = appContext
         when {
             next != null && ctx != null -> playQueueEntity(next, ctx, resume = true)
@@ -201,10 +212,8 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
     fun onQueueItemRemoved(removed: QueueEntity, context: Context) = viewModelScope.launch {
         if (removed.mediaId != _state.value.currentMediaId) return@launch
         val wasPlaying = _state.value.isPlaying
-        val top = repo.getQueueOnce().firstOrNull()
-        val playable = top != null && !top.isCollection &&
-            (top.fileUrl.isNotEmpty() || top.localPath.isNotEmpty())
-        if (top != null && playable) {
+        val top = skipToPlayableTop()
+        if (top != null) {
             playQueueEntity(top, context, resume = true, autoplay = wasPlaying)
         } else {
             controller?.stop()
