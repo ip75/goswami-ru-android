@@ -1,6 +1,7 @@
 package su.bvgm.ui.navigation
 
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
@@ -231,6 +232,14 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                         onRemove = { fav ->
                             scope.launch { repository.removeFavourite(fav.id) }
                         },
+                        onDownload = { fav ->
+                            scope.launch {
+                                Toast.makeText(activity, R.string.download_started, Toast.LENGTH_SHORT).show()
+                                runCatching { repository.downloadTrack(fav.mediaId, fav.fileUrl) }
+                                    .onSuccess { Toast.makeText(activity, R.string.download_done, Toast.LENGTH_SHORT).show() }
+                                    .onFailure { Toast.makeText(activity, R.string.download_failed, Toast.LENGTH_SHORT).show() }
+                            }
+                        },
                         onBackClick = { navController.popBackStack() }
                     )
                 }
@@ -252,6 +261,14 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                             scope.launch {
                                 repository.removeQueueItem(item.id)
                                 playerVM.onQueueItemRemoved(item, activity)
+                            }
+                        },
+                        onDownload = { item ->
+                            scope.launch {
+                                Toast.makeText(activity, R.string.download_started, Toast.LENGTH_SHORT).show()
+                                runCatching { repository.downloadTrack(item.mediaId, item.fileUrl) }
+                                    .onSuccess { Toast.makeText(activity, R.string.download_done, Toast.LENGTH_SHORT).show() }
+                                    .onFailure { Toast.makeText(activity, R.string.download_failed, Toast.LENGTH_SHORT).show() }
                             }
                         },
                         onBackClick = { navController.popBackStack() }

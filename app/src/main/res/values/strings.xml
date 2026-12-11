@@ -89,6 +89,11 @@
     <string name="export">Export</string>
     <string name="import_notes">Import</string>
     <string name="export_notes_report">Export notes report (MD)</string>
+    <string name="download">Download</string>
+    <string name="downloaded">Downloaded</string>
+    <string name="download_started">Download started</string>
+    <string name="download_done">Downloaded to local storage</string>
+    <string name="download_failed">Download failed</string>
     <string name="export_ok">Exported: %d notes</string>
     <string name="import_ok">Imported: %d notes</string>
     <string name="import_error">Import error: %s</string>

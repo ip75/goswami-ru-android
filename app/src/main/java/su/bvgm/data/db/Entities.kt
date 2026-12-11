@@ -105,6 +105,9 @@ interface FavouritesDao {
     @Query("UPDATE favourites SET lastPositionMs = :posMs WHERE id = :id")
     suspend fun updateLastPositionById(id: Long, posMs: Long)
 
+    @Query("UPDATE favourites SET localPath = :localPath WHERE mediaId = :mediaId AND isCollection = 0")
+    suspend fun updateLocalPath(mediaId: Long, localPath: String)
+
     @Query("SELECT MAX(position) FROM favourites")
     suspend fun maxPosition(): Int?
 
@@ -146,6 +149,9 @@ interface QueueDao {
 
     @Query("UPDATE queue SET lastPositionMs = :posMs WHERE id = :id")
     suspend fun updateLastPositionById(id: Long, posMs: Long)
+
+    @Query("UPDATE queue SET localPath = :localPath WHERE mediaId = :mediaId AND isCollection = 0")
+    suspend fun updateLocalPath(mediaId: Long, localPath: String)
 
     // Moves positions >= pos one slot down, freeing pos for an insert-at-top
     @Query("UPDATE queue SET position = position + 1 WHERE position >= :pos")

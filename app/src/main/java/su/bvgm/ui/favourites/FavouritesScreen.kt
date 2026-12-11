@@ -55,6 +55,7 @@ fun FavouritesScreen(
     onPlay: (FavouriteEntity) -> Unit,
     onAddToQueue: (FavouriteEntity) -> Unit,
     onRemove: (FavouriteEntity) -> Unit,
+    onDownload: (FavouriteEntity) -> Unit,
     onBackClick: () -> Unit
 ) {
     Scaffold(
@@ -103,7 +104,8 @@ fun FavouritesScreen(
                         fav = fav,
                         onPlay = { onPlay(fav) },
                         onAddToQueue = { onAddToQueue(fav) },
-                        onRemove = { onRemove(fav) }
+                        onRemove = { onRemove(fav) },
+                        onDownload = { onDownload(fav) }
                     )
                 }
             }
@@ -117,7 +119,8 @@ fun FavouriteItemCard(
     fav: FavouriteEntity,
     onPlay: () -> Unit,
     onAddToQueue: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    onDownload: () -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
@@ -206,6 +209,15 @@ fun FavouriteItemCard(
                             onAddToQueue()
                         }
                     )
+                    if (!fav.isCollection && fav.fileUrl.isNotEmpty()) {
+                        DropdownMenuItem(
+                            text = { Text(text = stringResource(id = if (fav.localPath.isNotEmpty()) R.string.downloaded else R.string.download)) },
+                            onClick = {
+                                showMenu = false
+                                onDownload()
+                            }
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text(text = stringResource(id = R.string.remove_from_favourites)) },
                         onClick = {

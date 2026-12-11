@@ -185,12 +185,41 @@ class MediaRepository(private val context: Context) {
         val candidates = buildList {
             val byName = rawFileUrl.substringAfterLast("/").substringBefore("?")
             if (byName.isNotEmpty()) add(byName)
+            if (mediaId > 0) add("$mediaId.mp3")
             if (mediaId > 0) add(mediaId.toString())
         }
         return candidates.asSequence()
             .map { File(downloadDir, it) }
-            .firstOrNull { it.exists() }
+            .firstOrNull { it.exists() && it.length() > 0 }
             ?.absolutePath ?: ""
+    }
+
+    suspend fun downloadTrack(mediaId: Long, url: String): String = withContext(Dispatchers.IO) {
+        require(mediaId > 0) { "Invalid mediaId" }
+        require(url.startsWith("http://") || url.startsWith("https://")) { "No download URL" }
+        val dir = File(getSettings().downloadPath).also { it.mkdirs() }
+        val dest = File(dir, "$mediaId.mp3")
+        if (dest.exists() && dest.length() > 0) {
+            queueDao.updateLocalPath(mediaId, dest.absolutePath)
+            favDao.updateLocalPath(mediaId, dest.absolutePath)
+            return@withContext dest.absolutePath
+        }
+        val tmp = File(dir, "$mediaId.mp3.tmp")
+        try {
+            val conn = java.net.URL(url).openConnection()
+            conn.connect()
+            conn.getInputStream().use { input ->
+                java.io.FileOutputStream(tmp).use { output -> input.copyTo(output) }
+            }
+            if (dest.exists()) dest.delete()
+            check(tmp.renameTo(dest)) { "Cannot move downloaded file" }
+            queueDao.updateLocalPath(mediaId, dest.absolutePath)
+            favDao.updateLocalPath(mediaId, dest.absolutePath)
+            dest.absolutePath
+        } catch (e: Exception) {
+            tmp.delete()
+            throw e
+        }
     }
 
     // ── Favourites ────────────────────────────────────────────────────────────

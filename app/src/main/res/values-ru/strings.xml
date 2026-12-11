@@ -86,6 +86,11 @@
     <string name="export">Экспорт</string>
     <string name="import_notes">Импорт</string>
     <string name="export_notes_report">Экспорт заметок (MD)</string>
+    <string name="download">Скачать</string>
+    <string name="downloaded">Скачано</string>
+    <string name="download_started">Загрузка началась</string>
+    <string name="download_done">Скачано в локальное хранилище</string>
+    <string name="download_failed">Ошибка загрузки</string>
     <string name="export_ok">Экспортировано: %d заметок</string>
     <string name="import_ok">Импортировано: %d заметок</string>
     <string name="import_error">Ошибка импорта: %s</string>

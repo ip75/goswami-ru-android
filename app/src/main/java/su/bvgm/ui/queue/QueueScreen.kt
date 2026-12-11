@@ -54,6 +54,7 @@ fun QueueScreen(
     queueItems: List<QueueEntity>,
     onPlay: (QueueEntity) -> Unit,
     onRemove: (QueueEntity) -> Unit,
+    onDownload: (QueueEntity) -> Unit,
     onBackClick: () -> Unit
 ) {
     Scaffold(
@@ -102,7 +103,8 @@ fun QueueScreen(
                         position = index,
                         item = item,
                         onPlay = { onPlay(item) },
-                        onRemove = { onRemove(item) }
+                        onRemove = { onRemove(item) },
+                        onDownload = { onDownload(item) }
                     )
                 }
             }
@@ -116,7 +118,8 @@ fun QueueItemCard(
     position: Int,
     item: QueueEntity,
     onPlay: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    onDownload: () -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
@@ -198,6 +201,15 @@ fun QueueItemCard(
                             onPlay()
                         }
                     )
+                    if (!item.isCollection && item.fileUrl.isNotEmpty()) {
+                        DropdownMenuItem(
+                            text = { Text(text = stringResource(id = if (item.localPath.isNotEmpty()) R.string.downloaded else R.string.download)) },
+                            onClick = {
+                                showMenu = false
+                                onDownload()
+                            }
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text(text = stringResource(id = R.string.remove)) },
                         onClick = {
