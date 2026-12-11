@@ -221,9 +221,9 @@ fun MainScreen(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                painter = painterResource(id = R.drawable.ic_music_note),
+                                painter = painterResource(id = R.drawable.ic_goswami_logo),
                                 contentDescription = null,
-                                modifier = Modifier.size(100.dp),
+                                modifier = Modifier.size(140.dp),
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
