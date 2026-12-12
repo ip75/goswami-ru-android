@@ -1,7 +1,11 @@
 package su.bvgm.ui.settings
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -69,6 +73,10 @@ fun SettingsScreen(
     var port by remember { mutableStateOf("") }
     var useTls by remember { mutableStateOf(false) }
     var downloadPath by remember { mutableStateOf("") }
+    var savedHost by remember { mutableStateOf("") }
+    var savedPort by remember { mutableStateOf("") }
+    var savedUseTls by remember { mutableStateOf(false) }
+    var savedDownloadPath by remember { mutableStateOf("") }
 
     val langs = listOf(
         stringResource(R.string.lang_system) to "",
@@ -92,21 +100,28 @@ fun SettingsScreen(
         port = s.serverPort.toString()
         useTls = s.useTls
         downloadPath = s.downloadPath.ifEmpty { repository.defaultDownloadDir() }
+        savedHost = host
+        savedPort = port
+        savedUseTls = useTls
+        savedDownloadPath = downloadPath
         val current = AppCompatDelegate.getApplicationLocales().toLanguageTags()
         selectedLanguageTag = langs.firstOrNull { it.second == current }?.second ?: ""
     }
 
     val pickDir = rememberLauncherForActivityResult(OpenDocumentTree()) { uri ->
         uri?.let { selectedUri ->
-            val path = getRealPath(context, selectedUri)
-            if (path == null) {
-                Toast.makeText(context, R.string.download_path_unresolved, Toast.LENGTH_LONG).show()
-                return@let
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    selectedUri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
             }
+            val path = getRealPath(context, selectedUri) ?: selectedUri.toString()
             downloadPath = path
             scope.launch {
                 try {
                     repository.changeDownloadPath(path)
+                    savedDownloadPath = path
                     Toast.makeText(context, R.string.path_changed_files_moved, Toast.LENGTH_LONG).show()
                 } catch (e: Exception) {
                     Toast.makeText(context, e.message ?: "Unknown error", Toast.LENGTH_LONG).show()
@@ -247,7 +262,13 @@ fun SettingsScreen(
                 )
 
                 TextButton(
-                    onClick = { pickDir.launch(null) },
+                    onClick = {
+                        if (needsAllFilesAccess() && !hasAllFilesAccess()) {
+                            requestAllFilesAccess(context)
+                        } else {
+                            pickDir.launch(null)
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(text = stringResource(R.string.choose_path))
@@ -273,28 +294,44 @@ fun SettingsScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                TextButton(
-                    onClick = {
-                        val portVal = port.toIntOrNull() ?: DEFAULT_PORT
-                        val current = settings
-                            ?: AppSettings(
-                                id = 1,
-                                downloadPath = downloadPath,
+                val isDirty = host != savedHost || port != savedPort || useTls != savedUseTls || downloadPath != savedDownloadPath
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    TextButton(
+                        onClick = onNavigateUp,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(text = stringResource(R.string.cancel))
+                    }
+                    TextButton(
+                        onClick = {
+                            val portVal = port.toIntOrNull() ?: DEFAULT_PORT
+                            val current = settings
+                                ?: AppSettings(
+                                    id = 1,
+                                    downloadPath = downloadPath,
+                                    serverHost = host,
+                                    serverPort = portVal,
+                                    useTls = useTls,
+                                )
+                            val updated = current.copy(
                                 serverHost = host,
                                 serverPort = portVal,
                                 useTls = useTls,
+                                downloadPath = downloadPath,
                             )
-                        val updated = current.copy(
-                            serverHost = host,
-                            serverPort = portVal,
-                            useTls = useTls,
-                            downloadPath = downloadPath,
-                        )
-                        onSave(updated)
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(text = stringResource(R.string.save))
+                            onSave(updated)
+                            savedHost = host
+                            savedPort = port
+                            savedUseTls = useTls
+                            savedDownloadPath = downloadPath
+                            settings = updated
+                            Toast.makeText(context, R.string.settings_saved, Toast.LENGTH_SHORT).show()
+                        },
+                        enabled = isDirty,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(text = stringResource(R.string.save))
+                    }
                 }
             }
         }
@@ -371,11 +408,36 @@ fun SettingsScreen(
     }
 }
 
+private fun needsAllFilesAccess(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+
+private fun hasAllFilesAccess(): Boolean =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager() else true
+
+private fun requestAllFilesAccess(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+            data = Uri.parse("package:${context.packageName}")
+        }
+        runCatching { context.startActivity(intent) }
+            .onFailure {
+                runCatching {
+                    context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                }
+            }
+    }
+}
+
 private fun getRealPath(context: Context, uri: Uri): String? {
     if (uri.scheme == "file") return uri.path
     val docId = DocumentFile.fromTreeUri(context, uri)?.uri?.lastPathSegment ?: return null
     return if (docId.contains(":")) {
         val parts = docId.split(":")
-        android.os.Environment.getExternalStorageDirectory().absolutePath + "/" + parts[1]
+        val volume = parts[0]
+        val relative = parts[1]
+        if (volume.equals("primary", ignoreCase = true)) {
+            Environment.getExternalStorageDirectory().absolutePath + "/" + relative
+        } else {
+            "/storage/$volume/$relative"
+        }
     } else null
 }

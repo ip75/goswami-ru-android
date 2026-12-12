@@ -59,16 +59,27 @@ class MediaRepository(private val context: Context) {
     }
 
     suspend fun changeDownloadPath(newPath: String) = withContext(Dispatchers.IO) {
+        val newDir = File(newPath).also { it.mkdirs() }
         val settings = getSettings()
         val oldDir = File(settings.downloadPath)
-        val newDir = File(newPath).also { it.mkdirs() }
+        if (oldDir.absolutePath == newDir.absolutePath) {
+            settingsDao.updateDownloadPath(newDir.absolutePath)
+            return@withContext
+        }
         if (oldDir.exists()) {
             oldDir.listFiles()?.forEach { file ->
-                try { file.copyTo(File(newDir, file.name), overwrite = true); file.delete() }
-                catch (e: Exception) { Log.e("Repo", "Move failed: ${e.message}") }
+                if (file.isDirectory) return@forEach
+                val dest = File(newDir, file.name)
+                if (file.absolutePath == dest.absolutePath) return@forEach
+                try {
+                    file.copyTo(dest, overwrite = true)
+                    file.delete()
+                } catch (e: Exception) {
+                    Log.e("Repo", "Move failed: ${file.name} -> ${dest.absolutePath}: ${e.message}")
+                }
             }
         }
-        settingsDao.updateDownloadPath(newPath)
+        settingsDao.updateDownloadPath(newDir.absolutePath)
         // Update local paths in favourites and queue
         updateLocalPaths(oldDir.absolutePath, newDir.absolutePath)
     }
@@ -213,12 +224,99 @@ class MediaRepository(private val context: Context) {
     suspend fun downloadTrack(mediaId: Long, url: String): String = withContext(Dispatchers.IO) {
         require(mediaId > 0) { "Invalid mediaId" }
         require(url.startsWith("http://") || url.startsWith("https://")) { "No download URL" }
-        val dir = File(getSettings().downloadPath).also { it.mkdirs() }
+        val downloadPath = getSettings().downloadPath
+        if (downloadPath.startsWith("content://")) {
+            downloadTrackToSaf(mediaId, url, downloadPath)
+        } else {
+            downloadTrackToFile(mediaId, url, File(downloadPath))
+        }
+    }
+
+    private suspend fun downloadTrackToSaf(mediaId: Long, url: String, treeUriStr: String): String {
+        val treeUri = android.net.Uri.parse(treeUriStr)
+        val dir = androidx.documentfile.provider.DocumentFile.fromTreeUri(context, treeUri)
+            ?: throw IllegalStateException("Cannot access download folder")
+        val name = "$mediaId.mp3"
+        dir.findFile(name)?.let { existing ->
+            if (existing.length() > 0) {
+                val uri = existing.uri.toString()
+                queueDao.updateLocalPath(mediaId, uri)
+                favDao.updateLocalPath(mediaId, uri)
+                return uri
+            }
+        }
+        val tmpName = "$mediaId.mp3.tmp"
+        val tmpDoc = dir.findFile(tmpName) ?: dir.createFile("audio/mpeg", tmpName)
+            ?: throw IllegalStateException("Cannot create download file")
+        val existingSize = tmpDoc.length().coerceAtLeast(0)
+        val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+            if (existingSize > 0) setRequestProperty("Range", "bytes=$existingSize-")
+            connect()
+        }
+        val code = conn.responseCode
+        val append = when (code) {
+            java.net.HttpURLConnection.HTTP_PARTIAL -> true
+            java.net.HttpURLConnection.HTTP_OK -> false
+            416 -> {
+                conn.disconnect()
+                if (tmpDoc.length() > 0L) {
+                    val finalUri = finalizeSafTmp(dir, tmpDoc, name)
+                    queueDao.updateLocalPath(mediaId, finalUri)
+                    favDao.updateLocalPath(mediaId, finalUri)
+                    return finalUri
+                }
+                throw IllegalStateException("HTTP $code")
+            }
+            else -> {
+                conn.disconnect()
+                throw IllegalStateException("HTTP $code")
+            }
+        }
+        try {
+            conn.getInputStream().use { input ->
+                context.contentResolver.openOutputStream(tmpDoc.uri, if (append) "wa" else "w")?.use { output ->
+                    input.copyTo(output)
+                } ?: throw IllegalStateException("Cannot open download file")
+            }
+        } finally {
+            conn.disconnect()
+        }
+        val finalUri = finalizeSafTmp(dir, tmpDoc, name)
+        queueDao.updateLocalPath(mediaId, finalUri)
+        favDao.updateLocalPath(mediaId, finalUri)
+        return finalUri
+    }
+
+    private fun finalizeSafTmp(
+        dir: androidx.documentfile.provider.DocumentFile,
+        tmpDoc: androidx.documentfile.provider.DocumentFile,
+        finalName: String
+    ): String {
+        dir.findFile(finalName)?.delete()
+        val renamed = tmpDoc.renameTo(finalName)
+        val finalDoc = if (renamed) tmpDoc else {
+            // Fallback: copy then delete tmp
+            val target = dir.createFile("audio/mpeg", finalName)
+                ?: throw IllegalStateException("Cannot create final file")
+            context.contentResolver.openInputStream(tmpDoc.uri).use { input ->
+                context.contentResolver.openOutputStream(target.uri, "w").use { output ->
+                    if (input == null || output == null) throw IllegalStateException("Cannot finalize download")
+                    input.copyTo(output)
+                }
+            }
+            tmpDoc.delete()
+            target
+        }
+        return finalDoc.uri.toString()
+    }
+
+    private suspend fun downloadTrackToFile(mediaId: Long, url: String, dir: File): String {
+        dir.mkdirs()
         val dest = File(dir, "$mediaId.mp3")
         if (dest.exists() && dest.length() > 0) {
             queueDao.updateLocalPath(mediaId, dest.absolutePath)
             favDao.updateLocalPath(mediaId, dest.absolutePath)
-            return@withContext dest.absolutePath
+            return dest.absolutePath
         }
         val tmp = File(dir, "$mediaId.mp3.tmp")
         var downloaded = if (tmp.exists()) tmp.length() else 0L
@@ -234,14 +332,14 @@ class MediaRepository(private val context: Context) {
                     downloaded = 0
                     false
                 }
-                416 -> { // Range Not Satisfiable: tmp is likely already complete
+                416 -> {
                     conn.disconnect()
                     if (tmp.length() > 0L) {
                         if (dest.exists()) dest.delete()
                         check(tmp.renameTo(dest)) { "Cannot move downloaded file" }
                         queueDao.updateLocalPath(mediaId, dest.absolutePath)
                         favDao.updateLocalPath(mediaId, dest.absolutePath)
-                        return@withContext dest.absolutePath
+                        return dest.absolutePath
                     }
                     throw IllegalStateException("HTTP $code")
                 }
@@ -258,7 +356,7 @@ class MediaRepository(private val context: Context) {
             check(tmp.renameTo(dest)) { "Cannot move downloaded file" }
             queueDao.updateLocalPath(mediaId, dest.absolutePath)
             favDao.updateLocalPath(mediaId, dest.absolutePath)
-            dest.absolutePath
+            return dest.absolutePath
         } catch (e: Exception) {
             // Keep .tmp for resume on next attempt.
             if (tmp.exists() && tmp.length() == 0L) tmp.delete()
