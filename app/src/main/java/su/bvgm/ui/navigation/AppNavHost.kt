@@ -183,9 +183,14 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                     SearchScreen(
                         initialQuery = query,
                         uiState = searchVM.uiState,
+                        tagState = searchVM.tagState,
                         collections = collections,
                         onStartSearch = { filter -> searchVM.startNewSearch(filter) },
                         onLoadNextPage = { searchVM.loadNextPage() },
+                        onTagQueryChange = { searchVM.onTagQueryChange(it) },
+                        onLoadMoreTags = { searchVM.loadMoreTags() },
+                        onAddTag = { searchVM.addTag(it) },
+                        onRemoveTag = { searchVM.removeTag(it) },
                         onAddToQueue = { item ->
                             scope.launch {
                                 repository.addToQueue(item)

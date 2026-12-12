@@ -5,14 +5,18 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,6 +42,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -82,23 +87,28 @@ import su.bvgm.data.model.SearchResultItem
 import su.bvgm.data.repository.MediaRepository
 import java.util.Calendar
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
     initialQuery: String,
     uiState: StateFlow<SearchUiState>,
+    tagState: StateFlow<TagSuggestionsState>,
     collections: List<Pair<Long, String>>,
     onStartSearch: (MediaFilter) -> Unit,
     onLoadNextPage: () -> Unit,
+    onTagQueryChange: (String) -> Unit,
+    onLoadMoreTags: () -> Unit,
+    onAddTag: (su.bvgm.data.model.TagItem) -> Unit,
+    onRemoveTag: (su.bvgm.data.model.TagItem) -> Unit,
     onAddToQueue: (SearchResultItem) -> Unit,
     onAddToFavourites: (SearchResultItem) -> Unit,
     onBackClick: () -> Unit
 ) {
     val context = LocalContext.current
+    val tags by tagState.collectAsStateWithLifecycle()
     var isFiltersExpanded by remember { mutableStateOf(initialQuery.isEmpty()) }
     var title by remember { mutableStateOf(initialQuery) }
     var selectedCollectionId by remember { mutableLongStateOf(0L) }
-    var tagsInput by remember { mutableStateOf("") }
     var withVideo by remember { mutableStateOf(false) }
 
     var dateFromText by remember { mutableStateOf("") }
@@ -122,9 +132,7 @@ fun SearchScreen(
     val runSearch: (String) -> Unit = { queryText ->
         isFiltersExpanded = false
         val cleanTitle = queryText.trim()
-        val parsedTags = tagsInput.split(',', ' ', ';')
-            .mapNotNull { it.trim().toLongOrNull() }
-            .filter { it > 0 }
+        val selectedTagIds = tags.selected.map { it.id }
 
         val builder = MediaFilter.newBuilder()
             .setTitle(cleanTitle)
@@ -134,7 +142,7 @@ fun SearchScreen(
             .setWithVideo(withVideo)
 
         if (selectedCollectionId > 0L) builder.collectionId = selectedCollectionId
-        if (parsedTags.isNotEmpty()) builder.addAllTags(parsedTags)
+        if (selectedTagIds.isNotEmpty()) builder.addAllTags(selectedTagIds)
         val fromSec = parseDateSec(dateFromText)
         val toSec = parseDateSec(dateToText)
         val (fromS, toS) = if (fromSec != null && toSec != null && fromSec > toSec) toSec to fromSec else fromSec to toSec
@@ -149,6 +157,10 @@ fun SearchScreen(
             title = initialQuery
             runSearch(initialQuery)
         }
+    }
+
+    LaunchedEffect(Unit) {
+        if (tags.items.isEmpty() && tags.selected.isEmpty()) onTagQueryChange("")
     }
 
     Scaffold(
@@ -261,13 +273,74 @@ fun SearchScreen(
 
                             Spacer(modifier = Modifier.height(8.dp))
 
+                            Text(
+                                text = stringResource(id = R.string.search_tags),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            if (tags.selected.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    tags.selected.forEach { tag ->
+                                        FilterChip(
+                                            selected = true,
+                                            onClick = { onRemoveTag(tag) },
+                                            label = { Text(tag.name) }
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
                             OutlinedTextField(
-                                value = tagsInput,
-                                onValueChange = { tagsInput = it },
-                                label = { Text(text = stringResource(id = R.string.search_tags)) },
+                                value = tags.query,
+                                onValueChange = onTagQueryChange,
+                                label = { Text(text = stringResource(id = R.string.search_tags_hint)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
+
+                            val suggestions = tags.items.filter { s -> tags.selected.none { it.id == s.id } }
+                            if (suggestions.isNotEmpty() || tags.isLoading) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                val tagListState = rememberLazyListState()
+                                val shouldLoadMoreTags by remember {
+                                    derivedStateOf {
+                                        val last = tagListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                                        last >= suggestions.lastIndex - 2 && suggestions.isNotEmpty()
+                                    }
+                                }
+                                LaunchedEffect(shouldLoadMoreTags, tags.hasMore, tags.isLoading) {
+                                    if (shouldLoadMoreTags && tags.hasMore && !tags.isLoading) onLoadMoreTags()
+                                }
+                                LazyColumn(
+                                    state = tagListState,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 180.dp)
+                                ) {
+                                    items(suggestions, key = { it.id }) { tag ->
+                                        Surface(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable { onAddTag(tag) },
+                                            color = MaterialTheme.colorScheme.surface
+                                        ) {
+                                            Text(
+                                                text = tag.name,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                                style = MaterialTheme.typography.bodyMedium
+                                            )
+                                        }
+                                    }
+                                    if (tags.isLoading) {
+                                        item {
+                                            Box(modifier = Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+                                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
 
                             Spacer(modifier = Modifier.height(8.dp))
 

@@ -174,6 +174,12 @@ class MediaRepository(private val context: Context) {
         }.flowOn(Dispatchers.IO)
     }
 
+    fun searchTags(tokens: List<String>, pageNumber: Int, pageSize: Int = 30): Flow<TagItem> = flow {
+        getGrpcSync().getTags(tokens, pageNumber, pageSize).collect { tag ->
+            emit(TagItem(id = tag.id, name = tag.name))
+        }
+    }.flowOn(Dispatchers.IO)
+
     // ── Download / local files ───────────────────────────────────────────────
 
     // The server returns a bare file name; stream URL is built from server config.

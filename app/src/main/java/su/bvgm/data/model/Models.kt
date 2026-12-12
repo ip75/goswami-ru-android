@@ -65,6 +65,11 @@ data class ServerConfig(
     val audioStreamBaseUrl: String
 )
 
+data class TagItem(
+    val id: Long,
+    val name: String
+)
+
 // ── Search / UI models ─────────────────────────────────────────────────────────
 
 sealed class SearchResultItem {

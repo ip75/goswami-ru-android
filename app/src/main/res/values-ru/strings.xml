@@ -34,7 +34,8 @@
     <string name="search_filters_toggle">Фильтры поиска</string>
     <string name="search_title">Название</string>
     <string name="search_collection">Коллекция</string>
-    <string name="search_tags">Теги (ID через запятую)</string>
+    <string name="search_tags">Теги</string>
+    <string name="search_tags_hint">Поиск тегов</string>
     <string name="search_date_from">Дата от</string>
     <string name="search_date_to">Дата до</string>
     <string name="search_date_clear">Очистить</string>

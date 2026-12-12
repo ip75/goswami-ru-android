@@ -5,6 +5,8 @@ package media.v1;
 // and there are more options. available in google/protobuf/descriptor.proto
 
 import "google/protobuf/duration.proto";
+// on windows:
+// C:\ProgramData\chocolatey\lib\protoc\tools\include\google\protobuf
 import "google/protobuf/timestamp.proto";
 import "google/protobuf/wrappers.proto";
 
@@ -17,6 +19,7 @@ service MediaService {
   rpc GetMediaListByFilter(MediaFilter) returns (stream MediaItem) {}
   rpc GetCollections(ID) returns (stream Collection) {}
   rpc GetCollectionMedia(ID) returns (stream MediaItem) {}
+  rpc GetTags(TagFilter) returns (stream Tag) {}
 }
 
 message ID {
@@ -170,6 +173,13 @@ message MediaAttribute {
 message Tag {
   uint64 ID = 1;
   string name = 2;
+}
+
+message TagFilter {
+  // Word tokens to search in tag names (case-insensitive). Empty = all tags.
+  repeated string tokens = 10;
+  uint32 page_number = 20;
+  uint32 page_size = 30;
 }
 
 service UserService {

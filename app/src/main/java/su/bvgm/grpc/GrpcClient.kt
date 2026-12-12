@@ -16,6 +16,8 @@ import su.bvgm.ID
 import su.bvgm.MediaFilter
 import su.bvgm.MediaItem
 import su.bvgm.MediaServiceGrpcKt
+import su.bvgm.Tag
+import su.bvgm.TagFilter
 import java.util.concurrent.TimeUnit
 
 class GrpcClient(host: String, port: Int, useTls: Boolean) {
@@ -62,6 +64,20 @@ class GrpcClient(host: String, port: Int, useTls: Boolean) {
             call().getCollectionMedia(ID.newBuilder().setID(collectionId).build()).collect { emit(it) }
         } catch (e: Exception) {
             logError("getCollectionMedia", e)
+            throw e
+        }
+    }.flowOn(Dispatchers.IO)
+
+    fun getTags(tokens: List<String>, pageNumber: Int, pageSize: Int): Flow<Tag> = flow {
+        try {
+            val req = TagFilter.newBuilder()
+                .addAllTokens(tokens)
+                .setPageNumber(pageNumber)
+                .setPageSize(pageSize)
+                .build()
+            call().getTags(req).collect { emit(it) }
+        } catch (e: Exception) {
+            logError("getTags", e)
             throw e
         }
     }.flowOn(Dispatchers.IO)

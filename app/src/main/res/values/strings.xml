@@ -34,7 +34,8 @@
     <string name="search_filters_toggle">Search filters</string>
     <string name="search_title">Title</string>
     <string name="search_collection">Collection</string>
-    <string name="search_tags">Tags (comma-separated IDs)</string>
+    <string name="search_tags">Tags</string>
+    <string name="search_tags_hint">Search tags</string>
     <string name="search_date_from">Date from</string>
     <string name="search_date_to">Date to</string>
     <string name="search_date_clear">Clear</string>
