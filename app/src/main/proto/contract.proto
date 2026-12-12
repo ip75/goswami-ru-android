@@ -8,7 +8,6 @@ import "google/protobuf/duration.proto";
 // on windows:
 // C:\ProgramData\chocolatey\lib\protoc\tools\include\google\protobuf
 import "google/protobuf/timestamp.proto";
-import "google/protobuf/wrappers.proto";
 
 option go_package = "gitlab.com/bvgm/media-server/api/proto";
 option java_multiple_files = true;
@@ -180,43 +179,6 @@ message TagFilter {
   repeated string tokens = 10;
   uint32 page_number = 20;
   uint32 page_size = 30;
-}
-
-service UserService {
-  rpc LogIn(Credentials) returns (Token) {}
-  rpc RegisterUser(User) returns (User) {}
-  rpc AddMediaToHistory(ID) returns (google.protobuf.BoolValue) {}
-  rpc GetUserHistory(Token) returns (stream MediaItem) {}
-  rpc DeleteUser(User) returns (google.protobuf.BoolValue) {}
-}
-
-message User {
-  string username = 10;
-  string password = 20;
-  string email = 30;
-  bool is_active = 40;
-  google.protobuf.Timestamp birth_date = 50;
-  string city = 60;
-  bool subscribed = 70;
-  bytes avatar = 80;
-  repeated Role roles = 90;
-  repeated Collection collections = 100;
-}
-
-message Role {
-  uint64 ID = 1;
-  string name = 2;
-  string code = 3;
-  string description = 4;
-}
-
-message Credentials {
-  string user = 1;
-  string password = 2;
-}
-
-message Token {
-  bytes token = 1;
 }
 
 service ConfigService {
