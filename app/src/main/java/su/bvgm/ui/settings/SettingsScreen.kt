@@ -1,11 +1,8 @@
 package su.bvgm.ui.settings
 
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Environment
-import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -263,13 +260,7 @@ fun SettingsScreen(
 
                 Row(modifier = Modifier.fillMaxWidth()) {
                     TextButton(
-                        onClick = {
-                            if (needsAllFilesAccess() && !hasAllFilesAccess()) {
-                                requestAllFilesAccess(context)
-                            } else {
-                                pickDir.launch(null)
-                            }
-                        },
+                        onClick = { pickDir.launch(null) },
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(text = stringResource(R.string.choose_path))
@@ -428,24 +419,6 @@ fun SettingsScreen(
     }
 }
 
-private fun needsAllFilesAccess(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-
-private fun hasAllFilesAccess(): Boolean =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager() else true
-
-private fun requestAllFilesAccess(context: Context) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
-            data = Uri.parse("package:${context.packageName}")
-        }
-        runCatching { context.startActivity(intent) }
-            .onFailure {
-                runCatching {
-                    context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-                }
-            }
-    }
-}
 
 private fun getRealPath(context: Context, uri: Uri): String? {
     if (uri.scheme == "file") return uri.path

@@ -72,8 +72,8 @@ data class SettingsEntity(
     @PrimaryKey val id: Int = 1,
     val downloadPath: String = "",
     val serverHost: String = "bvgm.su",
-    val serverPort: Int = 40000,
-    val useTls: Boolean = false,
+    val serverPort: Int = 443,
+    val useTls: Boolean = true,
     val currentQueuePosition: Int = 0,
     val currentFavPosition: Int = 0,
     val currentPlaybackMs: Long = 0
