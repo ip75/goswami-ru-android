@@ -52,7 +52,7 @@ import su.bvgm.data.model.AppSettings
 import su.bvgm.data.repository.MediaRepository
 import su.bvgm.ui.theme.BvgmTheme
 
-private const val DEFAULT_PORT = 443
+private const val DEFAULT_PORT = 40000
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
