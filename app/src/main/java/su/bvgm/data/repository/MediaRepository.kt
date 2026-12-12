@@ -204,9 +204,13 @@ class MediaRepository(private val context: Context) {
     // ── Download / local files ───────────────────────────────────────────────
 
     // The server returns a bare file name; stream URL is built from server config.
+    // Prefer config-built URL for known media IDs (also upgrades stale http:// URLs after TLS migration).
     private fun audioUrl(base: String, id: Long, raw: String): String =
-        if (raw.startsWith("http://") || raw.startsWith("https://")) raw
-        else "$base/audio/$id"
+        when {
+            id > 0 && base.isNotEmpty() -> "$base/audio/$id"
+            raw.startsWith("http://") || raw.startsWith("https://") -> raw
+            else -> "$base/audio/$id"
+        }
 
     private fun localPathForUrl(downloadDir: File, mediaId: Long, rawFileUrl: String): String {
         val candidates = buildList {
@@ -221,12 +225,13 @@ class MediaRepository(private val context: Context) {
             ?.absolutePath ?: ""
     }
 
+    suspend fun resolveStreamUrl(fileUrl: String, mediaId: Long): String = withContext(Dispatchers.IO) {
+        runCatching { audioUrl(audioBaseUrl(), mediaId, fileUrl) }.getOrElse { fileUrl }
+    }
+
     suspend fun downloadTrack(mediaId: Long, url: String): String = withContext(Dispatchers.IO) {
         require(mediaId > 0) { "Invalid mediaId" }
-        val resolvedUrl = when {
-            url.startsWith("http://") || url.startsWith("https://") -> url
-            else -> audioUrl(audioBaseUrl(), mediaId, url)
-        }
+        val resolvedUrl = resolveStreamUrl(url, mediaId)
         require(resolvedUrl.startsWith("http://") || resolvedUrl.startsWith("https://")) { "No download URL" }
         val downloadPath = getSettings().downloadPath.ifEmpty { defaultDownloadDir() }
         if (downloadPath.startsWith("content://")) {

@@ -199,10 +199,11 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
         )
     }
 
-    fun playQueueEntity(item: QueueEntity, context: Context, resume: Boolean = true, autoplay: Boolean = true): Boolean {
+    suspend fun playQueueEntity(item: QueueEntity, context: Context, resume: Boolean = true, autoplay: Boolean = true): Boolean {
         if (!item.isPlayable()) return false
+        val url = if (item.localPath.isNotEmpty()) item.fileUrl else repo.resolveStreamUrl(item.fileUrl, item.mediaId)
         playUrl(
-            url = item.fileUrl,
+            url = url,
             localPath = item.localPath,
             title = item.title,
             mediaId = item.mediaId,
@@ -219,7 +220,7 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
         return true
     }
 
-    fun playQueueItem(queueItem: QueueEntity, context: Context) {
+    fun playQueueItem(queueItem: QueueEntity, context: Context) = viewModelScope.launch {
         playQueueEntity(queueItem, context, resume = true)
     }
 
@@ -235,8 +236,9 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
         controller?.pause()
         val target = repo.promoteMediaToQueueTop(mediaId) ?: return@launch
         if (target.fileUrl.isEmpty() && target.localPath.isEmpty()) return@launch
+        val url = if (target.localPath.isNotEmpty()) target.fileUrl else repo.resolveStreamUrl(target.fileUrl, target.mediaId)
         playUrl(
-            url = target.fileUrl,
+            url = url,
             localPath = target.localPath,
             title = target.title,
             mediaId = target.mediaId,
