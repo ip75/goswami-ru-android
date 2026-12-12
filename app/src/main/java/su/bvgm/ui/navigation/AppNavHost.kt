@@ -242,7 +242,10 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                                 Toast.makeText(activity, R.string.download_started, Toast.LENGTH_SHORT).show()
                                 runCatching { repository.downloadTrack(fav.mediaId, fav.fileUrl) }
                                     .onSuccess { Toast.makeText(activity, R.string.download_done, Toast.LENGTH_SHORT).show() }
-                                    .onFailure { Toast.makeText(activity, R.string.download_failed, Toast.LENGTH_SHORT).show() }
+                                    .onFailure { e ->
+                                        android.util.Log.e("BvgmTrace", "Download failed", e)
+                                        Toast.makeText(activity, e.message ?: activity.getString(R.string.download_failed), Toast.LENGTH_LONG).show()
+                                    }
                             }
                         },
                         onClear = {
@@ -276,7 +279,10 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                                 Toast.makeText(activity, R.string.download_started, Toast.LENGTH_SHORT).show()
                                 runCatching { repository.downloadTrack(item.mediaId, item.fileUrl) }
                                     .onSuccess { Toast.makeText(activity, R.string.download_done, Toast.LENGTH_SHORT).show() }
-                                    .onFailure { Toast.makeText(activity, R.string.download_failed, Toast.LENGTH_SHORT).show() }
+                                    .onFailure { e ->
+                                        android.util.Log.e("BvgmTrace", "Download failed", e)
+                                        Toast.makeText(activity, e.message ?: activity.getString(R.string.download_failed), Toast.LENGTH_LONG).show()
+                                    }
                             }
                         },
                         onClear = {

@@ -223,12 +223,16 @@ class MediaRepository(private val context: Context) {
 
     suspend fun downloadTrack(mediaId: Long, url: String): String = withContext(Dispatchers.IO) {
         require(mediaId > 0) { "Invalid mediaId" }
-        require(url.startsWith("http://") || url.startsWith("https://")) { "No download URL" }
-        val downloadPath = getSettings().downloadPath
+        val resolvedUrl = when {
+            url.startsWith("http://") || url.startsWith("https://") -> url
+            else -> audioUrl(audioBaseUrl(), mediaId, url)
+        }
+        require(resolvedUrl.startsWith("http://") || resolvedUrl.startsWith("https://")) { "No download URL" }
+        val downloadPath = getSettings().downloadPath.ifEmpty { defaultDownloadDir() }
         if (downloadPath.startsWith("content://")) {
-            downloadTrackToSaf(mediaId, url, downloadPath)
+            downloadTrackToSaf(mediaId, resolvedUrl, downloadPath)
         } else {
-            downloadTrackToFile(mediaId, url, File(downloadPath))
+            downloadTrackToFile(mediaId, resolvedUrl, File(downloadPath))
         }
     }
 

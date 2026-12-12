@@ -261,17 +261,37 @@ fun SettingsScreen(
                     text = downloadPath
                 )
 
-                TextButton(
-                    onClick = {
-                        if (needsAllFilesAccess() && !hasAllFilesAccess()) {
-                            requestAllFilesAccess(context)
-                        } else {
-                            pickDir.launch(null)
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(text = stringResource(R.string.choose_path))
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    TextButton(
+                        onClick = {
+                            if (needsAllFilesAccess() && !hasAllFilesAccess()) {
+                                requestAllFilesAccess(context)
+                            } else {
+                                pickDir.launch(null)
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(text = stringResource(R.string.choose_path))
+                    }
+                    TextButton(
+                        onClick = {
+                            val path = repository.defaultDownloadDir()
+                            downloadPath = path
+                            scope.launch {
+                                try {
+                                    repository.changeDownloadPath(path)
+                                    savedDownloadPath = path
+                                    Toast.makeText(context, R.string.path_changed_files_moved, Toast.LENGTH_LONG).show()
+                                } catch (e: Exception) {
+                                    Toast.makeText(context, e.message ?: "Unknown error", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(text = stringResource(R.string.set_default_path))
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(24.dp))
