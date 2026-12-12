@@ -20,12 +20,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Create
@@ -76,6 +79,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -89,6 +93,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.text.HtmlCompat
+import android.widget.TextView
 import kotlinx.coroutines.launch
 import su.bvgm.R
 import su.bvgm.data.db.NOTE_COLORS
@@ -258,41 +265,76 @@ fun MainScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         // Stickers are pinned to the cover only; the controls below stay full width.
-                        Surface(
+                        val hasDescription = playerState.currentDescription.isNotBlank()
+                        val pagerState = rememberPagerState(pageCount = { if (hasDescription) 2 else 1 })
+                        HorizontalPager(
+                            state = pagerState,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .aspectRatio(1f)
-                                .clip(RoundedCornerShape(20.dp)),
-                            color = MaterialTheme.colorScheme.surfaceVariant
-                        ) {
-                            Box(modifier = Modifier.fillMaxSize()) {
-                                val cover = coverBitmap
-                                if (cover != null) {
-                                    Image(
-                                        bitmap = cover,
-                                        contentDescription = null,
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                } else {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_goswami_logo),
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .size(120.dp)
-                                            .align(Alignment.Center),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                    )
-                                }
+                                .clip(RoundedCornerShape(20.dp))
+                        ) { page ->
+                            when (page) {
+                                0 -> Surface(
+                                    modifier = Modifier.fillMaxSize(),
+                                    color = MaterialTheme.colorScheme.surfaceVariant
+                                ) {
+                                    Box(modifier = Modifier.fillMaxSize()) {
+                                        val cover = coverBitmap
+                                        if (cover != null) {
+                                            Image(
+                                                bitmap = cover,
+                                                contentDescription = null,
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentScale = ContentScale.Crop
+                                            )
+                                        } else {
+                                            Icon(
+                                                painter = painterResource(id = R.drawable.ic_goswami_logo),
+                                                contentDescription = null,
+                                                modifier = Modifier
+                                                    .size(120.dp)
+                                                    .align(Alignment.Center),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                            )
+                                        }
 
-                                if (notes.isNotEmpty()) {
-                                    StickerRail(
-                                        notes = notes,
-                                        onNoteClick = { selectedNote = it },
+                                        if (notes.isNotEmpty()) {
+                                            StickerRail(
+                                                notes = notes,
+                                                onNoteClick = { selectedNote = it },
+                                                modifier = Modifier
+                                                    .align(Alignment.CenterEnd)
+                                                    .fillMaxHeight()
+                                                    .padding(vertical = 12.dp, horizontal = 8.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                else -> Surface(
+                                    modifier = Modifier.fillMaxSize(),
+                                    color = MaterialTheme.colorScheme.surfaceVariant
+                                ) {
+                                    DescriptionPage(html = playerState.currentDescription)
+                                }
+                            }
+                        }
+                        if (hasDescription) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                repeat(2) { i ->
+                                    val active = pagerState.currentPage == i
+                                    Box(
                                         modifier = Modifier
-                                            .align(Alignment.CenterEnd)
-                                            .fillMaxHeight()
-                                            .padding(vertical = 12.dp, horizontal = 8.dp)
+                                            .size(if (active) 8.dp else 6.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (active) MaterialTheme.colorScheme.secondary
+                                                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+                                            )
                                     )
                                 }
                             }
@@ -310,6 +352,43 @@ fun MainScreen(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.fillMaxWidth()
                         )
+
+                        val meta = listOfNotNull(
+                            formatDate(playerState.currentOccurrenceDateMs),
+                            playerState.currentLocationName.takeIf { it.isNotBlank() }
+                        ).joinToString(" • ")
+                        if (meta.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = meta,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+
+                        if (playerState.currentTags.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                playerState.currentTags.forEach { tag ->
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = MaterialTheme.colorScheme.surfaceVariant
+                                    ) {
+                                        Text(
+                                            text = tag.name,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
 
                         Spacer(modifier = Modifier.height(16.dp))
 
@@ -635,6 +714,39 @@ private fun NoteCardPreview() {
             onDismiss = {}, onPlay = {}, onCopy = {}, onEdit = {}, onDelete = {}
         )
     }
+}
+
+@Composable
+private fun DescriptionPage(html: String, modifier: Modifier = Modifier) {
+    val textColor = MaterialTheme.colorScheme.onSurface
+    val linkColor = MaterialTheme.colorScheme.secondary
+    val scroll = rememberScrollState()
+    Box(
+        modifier = modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp)
+    ) {
+        AndroidView(
+            factory = { ctx ->
+                TextView(ctx).apply {
+                    textSize = 14f
+                    setLineSpacing(0f, 1.3f)
+                    setTextIsSelectable(true)
+                }
+            },
+            update = { tv ->
+                tv.setTextColor(textColor.toArgb())
+                tv.setLinkTextColor(linkColor.toArgb())
+                tv.text = HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT)
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+private fun formatDate(ms: Long): String? {
+    if (ms <= 0) return null
+    val fmt = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.getDefault())
+    fmt.timeZone = java.util.TimeZone.getTimeZone("UTC")
+    return runCatching { fmt.format(java.util.Date(ms)) }.getOrNull()
 }
 
 private fun decodeCover(base64: String): android.graphics.Bitmap? {

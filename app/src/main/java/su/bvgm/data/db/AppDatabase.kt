@@ -12,7 +12,7 @@ import androidx.room.RoomDatabase
         TrackNoteEntity::class,
         SettingsEntity::class
     ],
-    version = 3,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

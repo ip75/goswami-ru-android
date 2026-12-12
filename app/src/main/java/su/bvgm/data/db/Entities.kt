@@ -30,7 +30,11 @@ data class FavouriteEntity(
     val localPath: String = "",
     val imageBase64: String = "",
     val durationMs: Long = 0,
-    val lastPositionMs: Long = 0
+    val lastPositionMs: Long = 0,
+    val description: String = "",
+    val occurrenceDateMs: Long = 0,
+    val locationName: String = "",
+    val tagsJson: String = "[]"
 )
 
 @Entity(tableName = "queue")
@@ -44,7 +48,11 @@ data class QueueEntity(
     val localPath: String = "",
     val imageBase64: String = "",
     val durationMs: Long = 0,
-    val lastPositionMs: Long = 0
+    val lastPositionMs: Long = 0,
+    val description: String = "",
+    val occurrenceDateMs: Long = 0,
+    val locationName: String = "",
+    val tagsJson: String = "[]"
 )
 
 @Entity(tableName = "track_notes")

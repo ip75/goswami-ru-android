@@ -80,7 +80,11 @@ sealed class SearchResultItem {
         val fileUrl: String,
         val localPath: String,
         val imageBase64: String,
-        val durationMs: Long
+        val durationMs: Long,
+        val description: String = "",
+        val occurrenceDateMs: Long = 0,
+        val locationName: String = "",
+        val tags: List<TagItem> = emptyList()
     ) : SearchResultItem()
 
     data class AudioCollection(

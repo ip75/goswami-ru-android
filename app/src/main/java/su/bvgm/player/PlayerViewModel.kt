@@ -30,6 +30,10 @@ data class PlayerState(
     val currentPositionMs: Long = 0,
     val currentMediaId: Long = 0,
     val currentImageBase64: String = "",
+    val currentDescription: String = "",
+    val currentOccurrenceDateMs: Long = 0,
+    val currentLocationName: String = "",
+    val currentTags: List<su.bvgm.data.model.TagItem> = emptyList(),
     val isLoading: Boolean = false,
     val error: String? = null
 )
@@ -115,6 +119,10 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
                     ?: top?.title ?: _state.value.currentTitle,
                 currentMediaId = top?.mediaId ?: _state.value.currentMediaId,
                 currentImageBase64 = top?.imageBase64 ?: _state.value.currentImageBase64,
+                currentDescription = top?.description ?: _state.value.currentDescription,
+                currentOccurrenceDateMs = top?.occurrenceDateMs ?: _state.value.currentOccurrenceDateMs,
+                currentLocationName = top?.locationName ?: _state.value.currentLocationName,
+                currentTags = top?.let { parseTagsJson(it.tagsJson) } ?: _state.value.currentTags,
                 currentDurationMs = top?.durationMs ?: _state.value.currentDurationMs,
                 currentPositionMs = c?.currentPosition?.takeIf { it > 0 } ?: _state.value.currentPositionMs
             )
@@ -128,7 +136,8 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
             controller?.clearMediaItems()
             _state.value = _state.value.copy(
                 isPlaying = false, currentTitle = "", currentMediaId = 0,
-                currentImageBase64 = "", currentDurationMs = 0, currentPositionMs = 0
+                currentImageBase64 = "", currentDescription = "", currentOccurrenceDateMs = 0,
+                currentLocationName = "", currentTags = emptyList(), currentDurationMs = 0, currentPositionMs = 0
             )
         }
     }
@@ -160,7 +169,11 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
         startMs: Long = 0,
         autoplay: Boolean = true,
         durationMs: Long = 0,
-        imageBase64: String = ""
+        imageBase64: String = "",
+        description: String = "",
+        occurrenceDateMs: Long = 0,
+        locationName: String = "",
+        tags: List<su.bvgm.data.model.TagItem> = emptyList()
     ) {
         val playUri = if (localPath.isNotEmpty()) "file://$localPath" else url
         Log.d(TAG, "playUrl: mediaId=$mediaId url='$url' localPath='$localPath' -> playUri=$playUri startMs=$startMs autoplay=$autoplay")
@@ -176,6 +189,10 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
             currentTitle = title,
             currentMediaId = mediaId,
             currentImageBase64 = imageBase64,
+            currentDescription = description,
+            currentOccurrenceDateMs = occurrenceDateMs,
+            currentLocationName = locationName,
+            currentTags = tags,
             // Server duration is authoritative: VBR MP3 durations from the decoder are unreliable.
             currentDurationMs = durationMs,
             currentPositionMs = startMs
@@ -193,7 +210,11 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
             startMs = if (resume) item.lastPositionMs else 0,
             autoplay = autoplay,
             durationMs = item.durationMs,
-            imageBase64 = item.imageBase64
+            imageBase64 = item.imageBase64,
+            description = item.description,
+            occurrenceDateMs = item.occurrenceDateMs,
+            locationName = item.locationName,
+            tags = parseTagsJson(item.tagsJson)
         )
         return true
     }
@@ -223,7 +244,11 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
             startMs = audioPositionMs,
             autoplay = true,
             durationMs = target.durationMs,
-            imageBase64 = target.imageBase64
+            imageBase64 = target.imageBase64,
+            description = target.description,
+            occurrenceDateMs = target.occurrenceDateMs,
+            locationName = target.locationName,
+            tags = parseTagsJson(target.tagsJson)
         )
     }
 
@@ -241,6 +266,10 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
                 currentTitle = "",
                 currentMediaId = 0,
                 currentImageBase64 = "",
+                currentDescription = "",
+                currentOccurrenceDateMs = 0,
+                currentLocationName = "",
+                currentTags = emptyList(),
                 currentDurationMs = 0,
                 currentPositionMs = 0
             )
@@ -334,6 +363,15 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
             return PlayerViewModel(repo) as T
         }
     }
+
+    private fun parseTagsJson(json: String): List<su.bvgm.data.model.TagItem> =
+        runCatching {
+            val arr = org.json.JSONArray(json)
+            List(arr.length()) { i ->
+                val o = arr.getJSONObject(i)
+                su.bvgm.data.model.TagItem(o.optLong("id"), o.optString("name"))
+            }
+        }.getOrDefault(emptyList())
 
     private companion object {
         const val TAG = "BvgmTrace"

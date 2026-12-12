@@ -154,7 +154,11 @@ class MediaRepository(private val context: Context) {
                     fileUrl = audioUrl(base, unit.id, unit.fileUrl),
                     localPath = localPathForUrl(downloadDir, unit.id, unit.fileUrl),
                     imageBase64 = unit.imageBase64,
-                    durationMs = unit.duration?.seconds?.times(1000) ?: 0
+                    durationMs = if (unit.hasDuration()) unit.duration.seconds * 1000 else 0,
+                    description = unit.description,
+                    occurrenceDateMs = if (unit.hasOccurrenceDate()) unit.occurrenceDate.seconds * 1000 else 0,
+                    locationName = if (unit.hasLocation()) unit.location.name else "",
+                    tags = unit.tagsList.map { TagItem(it.id, it.name) }
                 ))
             }
         }.flowOn(Dispatchers.IO)
@@ -179,6 +183,12 @@ class MediaRepository(private val context: Context) {
             emit(TagItem(id = tag.id, name = tag.name))
         }
     }.flowOn(Dispatchers.IO)
+
+    private fun tagsToJson(tags: List<TagItem>): String {
+        val arr = JSONArray()
+        tags.forEach { t -> arr.put(JSONObject().put("id", t.id).put("name", t.name)) }
+        return arr.toString()
+    }
 
     // ── Download / local files ───────────────────────────────────────────────
 
@@ -241,7 +251,11 @@ class MediaRepository(private val context: Context) {
                     mediaId = item.id, isCollection = false, position = pos,
                     title = item.title, fileUrl = item.fileUrl,
                     localPath = item.localPath, imageBase64 = item.imageBase64,
-                    durationMs = item.durationMs
+                    durationMs = item.durationMs,
+                    description = item.description,
+                    occurrenceDateMs = item.occurrenceDateMs,
+                    locationName = item.locationName,
+                    tagsJson = tagsToJson(item.tags)
                 ))
             }
             is SearchResultItem.AudioCollection -> {
@@ -293,7 +307,11 @@ class MediaRepository(private val context: Context) {
                 mediaId = fav.mediaId, isCollection = false, position = 0,
                 title = fav.title, fileUrl = fav.fileUrl, localPath = fav.localPath,
                 imageBase64 = fav.imageBase64, durationMs = fav.durationMs,
-                lastPositionMs = fav.lastPositionMs
+                lastPositionMs = fav.lastPositionMs,
+                description = fav.description,
+                occurrenceDateMs = fav.occurrenceDateMs,
+                locationName = fav.locationName,
+                tagsJson = fav.tagsJson
             )
         } ?: return@withContext null
         val target = source.copy(position = 0)
@@ -311,7 +329,11 @@ class MediaRepository(private val context: Context) {
             mediaId = fav.mediaId, isCollection = fav.isCollection, position = 0,
             title = fav.title, fileUrl = fav.fileUrl, localPath = fav.localPath,
             imageBase64 = fav.imageBase64, durationMs = fav.durationMs,
-            lastPositionMs = fav.lastPositionMs
+            lastPositionMs = fav.lastPositionMs,
+            description = fav.description,
+            occurrenceDateMs = fav.occurrenceDateMs,
+            locationName = fav.locationName,
+            tagsJson = fav.tagsJson
         )
         reassignQueuePositions(target, all)
         target
@@ -325,7 +347,11 @@ class MediaRepository(private val context: Context) {
                     mediaId = item.id, isCollection = false, position = pos,
                     title = item.title, fileUrl = item.fileUrl,
                     localPath = item.localPath, imageBase64 = item.imageBase64,
-                    durationMs = item.durationMs
+                    durationMs = item.durationMs,
+                    description = item.description,
+                    occurrenceDateMs = item.occurrenceDateMs,
+                    locationName = item.locationName,
+                    tagsJson = tagsToJson(item.tags)
                 ))
             is SearchResultItem.AudioCollection ->
                 queueDao.insert(QueueEntity(
@@ -341,7 +367,11 @@ class MediaRepository(private val context: Context) {
         queueDao.insert(QueueEntity(
             mediaId = fav.mediaId, isCollection = fav.isCollection, position = pos,
             title = fav.title, fileUrl = fav.fileUrl, localPath = fav.localPath,
-            imageBase64 = fav.imageBase64, durationMs = fav.durationMs
+            imageBase64 = fav.imageBase64, durationMs = fav.durationMs,
+            description = fav.description,
+            occurrenceDateMs = fav.occurrenceDateMs,
+            locationName = fav.locationName,
+            tagsJson = fav.tagsJson
         ))
     }
 
@@ -447,6 +477,10 @@ class MediaRepository(private val context: Context) {
                     o.put("imageBase64", q.imageBase64)
                     o.put("durationMs", q.durationMs)
                     o.put("lastPositionMs", q.lastPositionMs)
+                    o.put("description", q.description)
+                    o.put("occurrenceDateMs", q.occurrenceDateMs)
+                    o.put("locationName", q.locationName)
+                    o.put("tagsJson", q.tagsJson)
                     qArr.put(o)
                 }
                 root.put("queue", qArr)
@@ -463,6 +497,10 @@ class MediaRepository(private val context: Context) {
                     o.put("imageBase64", f.imageBase64)
                     o.put("durationMs", f.durationMs)
                     o.put("lastPositionMs", f.lastPositionMs)
+                    o.put("description", f.description)
+                    o.put("occurrenceDateMs", f.occurrenceDateMs)
+                    o.put("locationName", f.locationName)
+                    o.put("tagsJson", f.tagsJson)
                     fArr.put(o)
                 }
                 root.put("favourites", fArr)
@@ -504,7 +542,11 @@ class MediaRepository(private val context: Context) {
                         localPath = o.optString("localPath"),
                         imageBase64 = o.optString("imageBase64"),
                         durationMs = o.optLong("durationMs"),
-                        lastPositionMs = o.optLong("lastPositionMs")
+                        lastPositionMs = o.optLong("lastPositionMs"),
+                        description = o.optString("description"),
+                        occurrenceDateMs = o.optLong("occurrenceDateMs"),
+                        locationName = o.optString("locationName"),
+                        tagsJson = o.optString("tagsJson", "[]")
                     )
                 }
             } else null
@@ -522,7 +564,11 @@ class MediaRepository(private val context: Context) {
                         localPath = o.optString("localPath"),
                         imageBase64 = o.optString("imageBase64"),
                         durationMs = o.optLong("durationMs"),
-                        lastPositionMs = o.optLong("lastPositionMs")
+                        lastPositionMs = o.optLong("lastPositionMs"),
+                        description = o.optString("description"),
+                        occurrenceDateMs = o.optLong("occurrenceDateMs"),
+                        locationName = o.optString("locationName"),
+                        tagsJson = o.optString("tagsJson", "[]")
                     )
                 }
             } else null
