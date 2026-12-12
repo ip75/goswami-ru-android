@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -56,6 +57,7 @@ fun FavouritesScreen(
     onAddToQueue: (FavouriteEntity) -> Unit,
     onRemove: (FavouriteEntity) -> Unit,
     onDownload: (FavouriteEntity) -> Unit,
+    onClear: () -> Unit,
     onBackClick: () -> Unit
 ) {
     Scaffold(
@@ -70,10 +72,21 @@ fun FavouritesScreen(
                         )
                     }
                 },
+                actions = {
+                    if (favourites.isNotEmpty()) {
+                        IconButton(onClick = onClear) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = stringResource(id = R.string.clear_list)
+                            )
+                        }
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                     titleContentColor = MaterialTheme.colorScheme.onBackground,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onBackground
+                    navigationIconContentColor = MaterialTheme.colorScheme.onBackground,
+                    actionIconContentColor = MaterialTheme.colorScheme.onBackground
                 )
             )
         },
@@ -210,8 +223,10 @@ fun FavouriteItemCard(
                         }
                     )
                     if (!fav.isCollection && fav.fileUrl.isNotEmpty()) {
+                        val downloaded = fav.localPath.isNotEmpty()
                         DropdownMenuItem(
-                            text = { Text(text = stringResource(id = if (fav.localPath.isNotEmpty()) R.string.downloaded else R.string.download)) },
+                            text = { Text(text = stringResource(id = if (downloaded) R.string.downloaded else R.string.download)) },
+                            enabled = !downloaded,
                             onClick = {
                                 showMenu = false
                                 onDownload()

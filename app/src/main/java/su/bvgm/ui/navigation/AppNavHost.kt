@@ -245,6 +245,9 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                                     .onFailure { Toast.makeText(activity, R.string.download_failed, Toast.LENGTH_SHORT).show() }
                             }
                         },
+                        onClear = {
+                            scope.launch { repository.clearFavourites() }
+                        },
                         onBackClick = { navController.popBackStack() }
                     )
                 }
@@ -274,6 +277,12 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                                 runCatching { repository.downloadTrack(item.mediaId, item.fileUrl) }
                                     .onSuccess { Toast.makeText(activity, R.string.download_done, Toast.LENGTH_SHORT).show() }
                                     .onFailure { Toast.makeText(activity, R.string.download_failed, Toast.LENGTH_SHORT).show() }
+                            }
+                        },
+                        onClear = {
+                            scope.launch {
+                                repository.clearQueue()
+                                playerVM.rebindQueueTop(activity)
                             }
                         },
                         onBackClick = { navController.popBackStack() }

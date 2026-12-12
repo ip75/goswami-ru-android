@@ -221,19 +221,47 @@ class MediaRepository(private val context: Context) {
             return@withContext dest.absolutePath
         }
         val tmp = File(dir, "$mediaId.mp3.tmp")
+        var downloaded = if (tmp.exists()) tmp.length() else 0L
         try {
-            val conn = java.net.URL(url).openConnection()
-            conn.connect()
-            conn.getInputStream().use { input ->
-                java.io.FileOutputStream(tmp).use { output -> input.copyTo(output) }
+            val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                if (downloaded > 0) setRequestProperty("Range", "bytes=$downloaded-")
+                connect()
             }
+            val code = conn.responseCode
+            val append = when (code) {
+                java.net.HttpURLConnection.HTTP_PARTIAL -> true
+                java.net.HttpURLConnection.HTTP_OK -> {
+                    downloaded = 0
+                    false
+                }
+                416 -> { // Range Not Satisfiable: tmp is likely already complete
+                    conn.disconnect()
+                    if (tmp.length() > 0L) {
+                        if (dest.exists()) dest.delete()
+                        check(tmp.renameTo(dest)) { "Cannot move downloaded file" }
+                        queueDao.updateLocalPath(mediaId, dest.absolutePath)
+                        favDao.updateLocalPath(mediaId, dest.absolutePath)
+                        return@withContext dest.absolutePath
+                    }
+                    throw IllegalStateException("HTTP $code")
+                }
+                else -> {
+                    conn.disconnect()
+                    throw IllegalStateException("HTTP $code")
+                }
+            }
+            conn.getInputStream().use { input ->
+                java.io.FileOutputStream(tmp, append).use { output -> input.copyTo(output) }
+            }
+            conn.disconnect()
             if (dest.exists()) dest.delete()
             check(tmp.renameTo(dest)) { "Cannot move downloaded file" }
             queueDao.updateLocalPath(mediaId, dest.absolutePath)
             favDao.updateLocalPath(mediaId, dest.absolutePath)
             dest.absolutePath
         } catch (e: Exception) {
-            tmp.delete()
+            // Keep .tmp for resume on next attempt.
+            if (tmp.exists() && tmp.length() == 0L) tmp.delete()
             throw e
         }
     }
@@ -273,6 +301,8 @@ class MediaRepository(private val context: Context) {
     suspend fun removeFavourite(id: Long) = withContext(Dispatchers.IO) {
         favDao.deleteById(id)
     }
+
+    suspend fun clearFavourites() = withContext(Dispatchers.IO) { favDao.deleteAll() }
 
     suspend fun saveCurrentFavPosition(pos: Int, ms: Long) = withContext(Dispatchers.IO) {
         settingsDao.updateFavPlayback(pos, ms)
@@ -380,6 +410,8 @@ class MediaRepository(private val context: Context) {
     suspend fun popQueue() = withContext(Dispatchers.IO) { queueDao.removeFirst() }
 
     suspend fun removeQueueItem(id: Long) = withContext(Dispatchers.IO) { queueDao.deleteById(id) }
+
+    suspend fun clearQueue() = withContext(Dispatchers.IO) { queueDao.deleteAll() }
 
     suspend fun updateQueueLastPosition(mediaId: Long, posMs: Long) = withContext(Dispatchers.IO) {
         queueDao.updateLastPosition(mediaId, posMs)

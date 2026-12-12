@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -55,6 +56,7 @@ fun QueueScreen(
     onPlay: (QueueEntity) -> Unit,
     onRemove: (QueueEntity) -> Unit,
     onDownload: (QueueEntity) -> Unit,
+    onClear: () -> Unit,
     onBackClick: () -> Unit
 ) {
     Scaffold(
@@ -69,10 +71,21 @@ fun QueueScreen(
                         )
                     }
                 },
+                actions = {
+                    if (queueItems.isNotEmpty()) {
+                        IconButton(onClick = onClear) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = stringResource(id = R.string.clear_list)
+                            )
+                        }
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                     titleContentColor = MaterialTheme.colorScheme.onBackground,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onBackground
+                    navigationIconContentColor = MaterialTheme.colorScheme.onBackground,
+                    actionIconContentColor = MaterialTheme.colorScheme.onBackground
                 )
             )
         },
@@ -202,8 +215,10 @@ fun QueueItemCard(
                         }
                     )
                     if (!item.isCollection && item.fileUrl.isNotEmpty()) {
+                        val downloaded = item.localPath.isNotEmpty()
                         DropdownMenuItem(
-                            text = { Text(text = stringResource(id = if (item.localPath.isNotEmpty()) R.string.downloaded else R.string.download)) },
+                            text = { Text(text = stringResource(id = if (downloaded) R.string.downloaded else R.string.download)) },
+                            enabled = !downloaded,
                             onClick = {
                                 showMenu = false
                                 onDownload()

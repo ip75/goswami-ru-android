@@ -63,6 +63,7 @@
     <string name="removed_from_queue">Удалено из Очереди</string>
     <string name="collection">Коллекция</string>
     <string name="list_empty">Список пуст</string>
+    <string name="clear_list">Очистить список</string>
 
     <!-- Settings -->
     <string name="server_settings">Параметры сервера</string>

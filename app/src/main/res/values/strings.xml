@@ -63,6 +63,7 @@
     <string name="removed_from_queue">Removed from Queue</string>
     <string name="collection">Collection</string>
     <string name="list_empty">List is empty</string>
+    <string name="clear_list">Clear list</string>
 
     <!-- Settings -->
     <string name="server_settings">Server settings</string>
