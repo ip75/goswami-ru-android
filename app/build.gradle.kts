@@ -27,15 +27,13 @@ android {
         vectorDrawables.useSupportLibrary = true
     }
 
-    signingConfigs {
-        create("release") {
-            val storePath = (keystoreProperties["storeFile"] as String?) ?: System.getenv("ANDROID_KEYSTORE_PATH")
-            if (!storePath.isNullOrBlank()) {
-                storeFile = rootProject.file(storePath)
-                storePassword = (keystoreProperties["storePassword"] as String?) ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias = (keystoreProperties["keyAlias"] as String?) ?: System.getenv("ANDROID_KEY_ALIAS")
-                keyPassword = (keystoreProperties["keyPassword"] as String?) ?: System.getenv("ANDROID_KEY_PASSWORD")
-            }
+    val releaseSigning = signingConfigs.create("release") {
+        val storePath = (keystoreProperties["storeFile"] as String?) ?: System.getenv("ANDROID_KEYSTORE_PATH")
+        if (!storePath.isNullOrBlank()) {
+            storeFile = rootProject.file(storePath)
+            storePassword = (keystoreProperties["storePassword"] as String?) ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias = (keystoreProperties["keyAlias"] as String?) ?: System.getenv("ANDROID_KEY_ALIAS")
+            keyPassword = (keystoreProperties["keyPassword"] as String?) ?: System.getenv("ANDROID_KEY_PASSWORD")
         }
     }
 
@@ -43,7 +41,6 @@ android {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            val releaseSigning = signingConfigs.getByName("release")
             if (releaseSigning.storeFile != null) {
                 signingConfig = releaseSigning
             }
