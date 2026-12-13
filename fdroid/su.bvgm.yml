@@ -1,0 +1,30 @@
+Categories:
+  - Multimedia
+  - Internet
+License: GPL-3.0-only
+AuthorName: goswami.ru
+WebSite: https://goswami.ru
+SourceCode: https://github.com/ip75/goswami-ru-android
+IssueTracker: https://github.com/ip75/goswami-ru-android/issues
+
+AutoName: Goswami.ru
+
+RepoType: git
+Repo: https://github.com/ip75/goswami-ru-android.git
+
+Builds:
+  - versionName: 1.0.0
+    versionCode: 1
+    commit: v1.0.0
+    subdir: app
+    gradle:
+      - yes
+
+AntiFeatures:
+  NonFreeNet:
+    en-US: Depends on the goswami.ru backend service for catalog/search/streaming.
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 1.0.0
+CurrentVersionCode: 1
