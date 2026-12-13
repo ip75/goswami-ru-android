@@ -76,8 +76,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
@@ -264,59 +266,64 @@ fun MainScreen(
                         modifier = Modifier.padding(20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        // Stickers are pinned to the cover only; the controls below stay full width.
+                        // Stickers overlay the carousel so they stay in place while swiping cover/description.
                         val hasDescription = playerState.currentDescription.isNotBlank()
                         val pagerState = rememberPagerState(pageCount = { if (hasDescription) 2 else 1 })
-                        HorizontalPager(
-                            state = pagerState,
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .aspectRatio(1f)
                                 .clip(RoundedCornerShape(20.dp))
-                        ) { page ->
-                            when (page) {
-                                0 -> Surface(
-                                    modifier = Modifier.fillMaxSize(),
-                                    color = MaterialTheme.colorScheme.surfaceVariant
-                                ) {
-                                    Box(modifier = Modifier.fillMaxSize()) {
-                                        val cover = coverBitmap
-                                        if (cover != null) {
-                                            Image(
-                                                bitmap = cover,
-                                                contentDescription = null,
-                                                modifier = Modifier.fillMaxSize(),
-                                                contentScale = ContentScale.Crop
-                                            )
-                                        } else {
-                                            Icon(
-                                                painter = painterResource(id = R.drawable.ic_goswami_logo),
-                                                contentDescription = null,
-                                                modifier = Modifier
-                                                    .size(120.dp)
-                                                    .align(Alignment.Center),
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                            )
-                                        }
-
-                                        if (notes.isNotEmpty()) {
-                                            StickerRail(
-                                                notes = notes,
-                                                onNoteClick = { selectedNote = it },
-                                                modifier = Modifier
-                                                    .align(Alignment.CenterEnd)
-                                                    .fillMaxHeight()
-                                                    .padding(vertical = 12.dp, horizontal = 8.dp)
-                                            )
+                        ) {
+                            HorizontalPager(
+                                state = pagerState,
+                                modifier = Modifier.fillMaxSize()
+                            ) { page ->
+                                when (page) {
+                                    0 -> Surface(
+                                        modifier = Modifier.fillMaxSize(),
+                                        color = MaterialTheme.colorScheme.surfaceVariant
+                                    ) {
+                                        Box(modifier = Modifier.fillMaxSize()) {
+                                            val cover = coverBitmap
+                                            if (cover != null) {
+                                                Image(
+                                                    bitmap = cover,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    contentScale = ContentScale.Crop
+                                                )
+                                            } else {
+                                                Icon(
+                                                    painter = painterResource(id = R.drawable.ic_goswami_logo),
+                                                    contentDescription = null,
+                                                    modifier = Modifier
+                                                        .size(120.dp)
+                                                        .align(Alignment.Center),
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                                )
+                                            }
                                         }
                                     }
+                                    else -> Surface(
+                                        modifier = Modifier.fillMaxSize(),
+                                        color = MaterialTheme.colorScheme.surfaceVariant
+                                    ) {
+                                        DescriptionPage(html = playerState.currentDescription)
+                                    }
                                 }
-                                else -> Surface(
-                                    modifier = Modifier.fillMaxSize(),
-                                    color = MaterialTheme.colorScheme.surfaceVariant
-                                ) {
-                                    DescriptionPage(html = playerState.currentDescription)
-                                }
+                            }
+
+                            if (notes.isNotEmpty()) {
+                                StickerRail(
+                                    notes = notes,
+                                    onNoteClick = { selectedNote = it },
+                                    collapsed = hasDescription && pagerState.currentPage != 0,
+                                    modifier = Modifier
+                                        .align(Alignment.CenterEnd)
+                                        .fillMaxHeight()
+                                        .padding(vertical = 12.dp, horizontal = 8.dp)
+                                )
                             }
                         }
                         if (hasDescription) {
@@ -542,6 +549,7 @@ fun StickerRail(
     notes: List<TrackNoteEntity>,
     onNoteClick: (TrackNoteEntity) -> Unit,
     modifier: Modifier = Modifier,
+    collapsed: Boolean = false,
 ) {
     if (notes.isEmpty()) {
         Spacer(modifier = modifier)
@@ -554,8 +562,13 @@ fun StickerRail(
     ) {
         notes.sortedBy { it.audioPosition }.forEach { note ->
             val bg = Color(note.color)
+            val shift by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (collapsed) 1f else 0f,
+                label = "stickerShift"
+            )
             Box(
                 modifier = Modifier
+                    .graphicsLayer { translationX = shift * (size.width - 14.dp.toPx()).coerceAtLeast(0f) }
                     .minimumInteractiveComponentSize()
                     .height(40.dp)
                     .clip(RoundedCornerShape(8.dp))
