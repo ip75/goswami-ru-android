@@ -1,0 +1,16 @@
+Goswami.ru is an Android client for the goswami.ru media library.
+
+Browse and listen to audio lectures with a simple player and offline support.
+
+Features:
+- Browse collections and audio lectures
+- Search by title, tags, and filters
+- Stream audio with seek support
+- Download tracks for offline listening
+- Queue and favourites
+- Resume playback from the last saved position
+- Timestamped notes/bookmarks for tracks
+- Export notes
+- Material 3 interface with light and dark theme
+
+The app connects to the goswami.ru backend for catalog and audio streaming.
