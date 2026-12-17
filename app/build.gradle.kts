@@ -60,6 +60,7 @@ kotlin {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     sourceSets {
