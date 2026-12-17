@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -52,7 +53,8 @@ import su.bvgm.data.model.AppSettings
 import su.bvgm.data.repository.MediaRepository
 import su.bvgm.ui.theme.BvgmTheme
 
-private const val DEFAULT_PORT = 40000
+private const val DEFAULT_PORT = 443
+private val PORT_OPTIONS = listOf("443", "40000")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,6 +84,7 @@ fun SettingsScreen(
     )
     var selectedLanguageTag by remember { mutableStateOf("") }
     var langExpanded by remember { mutableStateOf(false) }
+    var portExpanded by remember { mutableStateOf(false) }
 
     var showBackupDialog by remember { mutableStateOf(false) }
     var showRestoreDialog by remember { mutableStateOf(false) }
@@ -220,19 +223,45 @@ fun SettingsScreen(
                     text = stringResource(R.string.server_settings)
                 )
 
-                OutlinedTextField(
-                    value = host,
-                    onValueChange = { host = it },
-                    label = { Text(text = stringResource(R.string.server_host)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = host,
+                        onValueChange = { host = it },
+                        label = { Text(text = stringResource(R.string.server_host)) },
+                        modifier = Modifier.weight(1f),
+                    )
 
-                OutlinedTextField(
-                    value = port,
-                    onValueChange = { port = it },
-                    label = { Text(text = stringResource(R.string.server_port)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    ExposedDropdownMenuBox(
+                        expanded = portExpanded,
+                        onExpandedChange = { portExpanded = !portExpanded },
+                        modifier = Modifier.weight(0.55f)
+                    ) {
+                        OutlinedTextField(
+                            value = port,
+                            onValueChange = { port = it.filter(Char::isDigit).take(5) },
+                            label = { Text(text = stringResource(R.string.server_port)) },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = portExpanded) },
+                            singleLine = true,
+                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryEditable).fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = portExpanded,
+                            onDismissRequest = { portExpanded = false }
+                        ) {
+                            PORT_OPTIONS.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option) },
+                                    onClick = {
+                                        port = option
+                                        portExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
