@@ -121,8 +121,16 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                         notes = notes,
                         onSeek = { posMs = it; playerVM.seekTo(it) },
                         onTogglePlayPause = { playerVM.togglePlayPause() },
-                        onSkipBack = { playerVM.skipBack() },
-                        onSkipForward = { playerVM.skipForward() },
+                        onSkipBack = {
+                            playerVM.skipBack()
+                            posMs = (posMs - su.bvgm.player.PlayerViewModel.SEEK_STEP_MS).coerceAtLeast(0L)
+                        },
+                        onSkipForward = {
+                            playerVM.skipForward()
+                            val target = posMs + su.bvgm.player.PlayerViewModel.SEEK_STEP_MS
+                            val dur = playerState.currentDurationMs
+                            posMs = if (dur > 0) target.coerceAtMost(dur) else target
+                        },
                         onAddNoteClick = {
                             val mediaId = playerState.currentMediaId
                             if (mediaId != 0L) {

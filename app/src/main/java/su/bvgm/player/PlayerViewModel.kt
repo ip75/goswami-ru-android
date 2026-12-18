@@ -333,12 +333,16 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
 
     fun play() { controller?.play() }
 
-    fun skipForward(ms: Long = 15_000) {
-        controller?.let { it.seekTo((it.currentPosition + ms).coerceAtMost(it.duration.coerceAtLeast(0))) }
+    fun skipForward(ms: Long = SEEK_STEP_MS) {
+        controller?.let { c ->
+            val target = c.currentPosition + ms
+            val dur = c.duration
+            c.seekTo(if (dur > 0) target.coerceAtMost(dur) else target)
+        }
     }
 
-    fun skipBack(ms: Long = 15_000) {
-        controller?.let { it.seekTo((it.currentPosition - ms).coerceAtLeast(0)) }
+    fun skipBack(ms: Long = SEEK_STEP_MS) {
+        controller?.let { c -> c.seekTo((c.currentPosition - ms).coerceAtLeast(0)) }
     }
 
     fun currentPosition(): Long = controller?.currentPosition ?: 0
@@ -375,7 +379,8 @@ class PlayerViewModel(private val repo: MediaRepository) : ViewModel() {
             }
         }.getOrDefault(emptyList())
 
-    private companion object {
-        const val TAG = "BvgmTrace"
+    companion object {
+        private const val TAG = "BvgmTrace"
+        const val SEEK_STEP_MS = 5_000L
     }
 }

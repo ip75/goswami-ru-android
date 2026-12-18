@@ -18,8 +18,8 @@
     <string name="no_track_selected">No track selected</string>
     <string name="no_track_playing">No track playing</string>
     <string name="play_pause">Play/Pause</string>
-    <string name="skip_back">Back 15 sec</string>
-    <string name="skip_forward">Forward 15 sec</string>
+    <string name="skip_back">Back 5 sec</string>
+    <string name="skip_forward">Forward 5 sec</string>
     <string name="add_note">Add note</string>
     <string name="playing">Playing: %s</string>
 
