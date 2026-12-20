@@ -162,6 +162,34 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                         onSearch = { query ->
                             navController.navigate(NavRoute.Search.createRoute(query))
                         },
+                        onOpenQueue = { navController.navigate(NavRoute.Queue.route) },
+                        onOpenFavourites = { navController.navigate(NavRoute.Favourites.route) },
+                        onShareClip = { startMs, endMs ->
+                            val mediaId = playerState.currentMediaId
+                            scope.launch {
+                                val item = repository.getQueueOnce().firstOrNull { it.mediaId == mediaId }
+                                val sourcePath = item?.localPath.orEmpty()
+                                val sourceUrl = repository.resolveStreamUrl(item?.fileUrl.orEmpty(), mediaId)
+                                val hasLocal = sourcePath.isNotBlank() && java.io.File(sourcePath).isFile
+                                val hasUrl = sourceUrl.startsWith("http://") || sourceUrl.startsWith("https://")
+                                if (!hasLocal && !hasUrl) {
+                                    Toast.makeText(activity, R.string.clip_no_source, Toast.LENGTH_SHORT).show()
+                                    return@launch
+                                }
+                                val result = su.bvgm.util.ClipShare.exportAndShareMp3Clip(
+                                    context = activity,
+                                    sourcePath = sourcePath,
+                                    sourceUrl = sourceUrl,
+                                    startMs = startMs,
+                                    endMs = endMs,
+                                    mediaId = mediaId
+                                )
+                                result.onFailure { e ->
+                                    Log.e("BvgmTrace", "Clip share failed", e)
+                                    Toast.makeText(activity, R.string.clip_failed, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
                         modifier = Modifier.padding(innerPadding)
                     )
                 }

@@ -189,3 +189,7 @@ Before reporting a task as finished, run:
 - **Notes, queue & favorites** covers the `track_notes`, `queue`, and `favourites` tables (sticker notes with their audio position/color/text, and the ordered queue/favorites with `lastPositionMs`).
 - Backup exports selected sections to a JSON file (`format=bvgm-backup`, versioned). Restore reads a backup JSON and replaces the selected sections (library sections are cleared then inserted). Unknown JSON fields are ignored.
 
+## Future improvements
+
+- **Audio clip sharing:** support OGG/Opus export (transcode) in addition to MP3 frame cut; better for size/quality.
+

@@ -4,7 +4,6 @@ import android.app.PendingIntent
 import android.content.Intent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -14,6 +13,8 @@ import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.wav.WavExtractor
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 import su.bvgm.player.AudioCache
 import su.bvgm.ui.main.MainActivity
 
@@ -55,6 +56,13 @@ class PlayerService : MediaSessionService() {
 
         mediaSession = MediaSession.Builder(this, player)
             .setSessionActivity(sessionIntent)
+            .setCallback(object : MediaSession.Callback {
+                override fun onPlaybackResumption(
+                    mediaSession: MediaSession,
+                    controller: MediaSession.ControllerInfo
+                ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
+                    Futures.immediateFuture(playbackResumptionResult(mediaSession.player))
+            })
             .build()
     }
 
@@ -74,4 +82,26 @@ class PlayerService : MediaSessionService() {
         val player = mediaSession?.player ?: return
         if (!player.playWhenReady || player.mediaItemCount == 0) stopSelf()
     }
+}
+
+@UnstableApi
+internal fun playbackResumptionResult(player: Player): MediaSession.MediaItemsWithStartPosition =
+    playbackResumptionResult(
+        itemCount = player.mediaItemCount,
+        items = { (0 until player.mediaItemCount).map { player.getMediaItemAt(it) } },
+        currentIndex = player.currentMediaItemIndex,
+        currentPosition = player.currentPosition,
+    )
+
+@UnstableApi
+internal fun playbackResumptionResult(
+    itemCount: Int,
+    items: () -> List<androidx.media3.common.MediaItem>,
+    currentIndex: Int,
+    currentPosition: Long,
+): MediaSession.MediaItemsWithStartPosition {
+    if (itemCount == 0) {
+        return MediaSession.MediaItemsWithStartPosition(emptyList(), C.INDEX_UNSET, C.TIME_UNSET)
+    }
+    return MediaSession.MediaItemsWithStartPosition(items(), currentIndex, currentPosition)
 }

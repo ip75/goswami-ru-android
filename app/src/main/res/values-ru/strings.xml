@@ -124,6 +124,15 @@
     <string name="download_path_unresolved">Не удалось определить локальный путь к выбранной папке. Оставлен прежний путь.</string>
     <string name="search_date_hint">дд.мм.гггг</string>
     <string name="search_load_more_failed">Не удалось загрузить ещё результаты</string>
+
+    <!-- Clip sharing -->
+    <string name="clip_record_start">Отметить начало фрагмента</string>
+    <string name="clip_record_stop">Отменить отметку</string>
+    <string name="clip_cut_share">Вырезать и поделиться</string>
+    <string name="clip_recording">ЗАПИСЬ</string>
+    <string name="clip_no_source">Сначала скачайте трек, чтобы вырезать фрагмент</string>
+    <string name="clip_share_title">Поделиться фрагментом</string>
+    <string name="clip_failed">Не удалось создать фрагмент</string>
 </resources>
 
 

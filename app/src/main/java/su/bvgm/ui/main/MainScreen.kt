@@ -69,6 +69,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -122,6 +123,9 @@ fun MainScreen(
     onDeleteNote: (Long) -> Unit,
     onNavigate: (NavRoute) -> Unit,
     onSearch: (String) -> Unit,
+    onOpenQueue: () -> Unit,
+    onOpenFavourites: () -> Unit,
+    onShareClip: (startMs: Long, endMs: Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -133,6 +137,8 @@ fun MainScreen(
     val context = LocalContext.current
     val copiedMessage = stringResource(R.string.note_copied)
     var coverBitmap by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var clipStartMs by remember(playerState.currentMediaId) { mutableLongStateOf(-1L) }
+    val isRecordingClip = clipStartMs >= 0L
     LaunchedEffect(playerState.currentImageBase64) {
         coverBitmap = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             decodeCover(playerState.currentImageBase64)?.asImageBitmap()
@@ -426,61 +432,122 @@ fun MainScreen(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        if (isRecordingClip) {
+                            Text(
+                                text = "REC " + formatMs((currentPosMs - clipStartMs).coerceAtLeast(0L)),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                        } else {
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            FilledTonalIconButton(
-                                onClick = onSkipBack,
-                                modifier = Modifier.size(52.dp),
-                                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_replay_15),
-                                    contentDescription = stringResource(id = R.string.skip_back),
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(96.dp)) {
-                                CircularProgressIndicator(
-                                    progress = { currentPosMs.coerceIn(0, totalDuration).toFloat() / totalDuration },
-                                    modifier = Modifier.fillMaxSize(),
-                                    color = MaterialTheme.colorScheme.secondary,
-                                    trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-                                    strokeWidth = 4.dp
-                                )
-                                FilledIconButton(
-                                    onClick = onTogglePlayPause,
-                                    modifier = Modifier.size(80.dp),
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.secondary,
-                                        contentColor = MaterialTheme.colorScheme.onSecondary
-                                    )
-                                ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                IconButton(onClick = onOpenQueue) {
                                     Icon(
-                                        painter = painterResource(id = if (playerState.isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
-                                        contentDescription = stringResource(id = R.string.play_pause),
-                                        modifier = Modifier.size(38.dp)
+                                        painter = painterResource(id = R.drawable.ic_queue),
+                                        contentDescription = stringResource(id = R.string.queue)
+                                    )
+                                }
+                                IconButton(onClick = onOpenFavourites) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_favorite),
+                                        contentDescription = stringResource(id = R.string.favourites)
                                     )
                                 }
                             }
-                            FilledTonalIconButton(
-                                onClick = onSkipForward,
-                                modifier = Modifier.size(52.dp),
-                                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                                )
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
                             ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_forward_15),
-                                    contentDescription = stringResource(id = R.string.skip_forward),
-                                    modifier = Modifier.size(24.dp)
-                                )
+                                FilledTonalIconButton(
+                                    onClick = onSkipBack,
+                                    modifier = Modifier.size(52.dp),
+                                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                    )
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_replay_15),
+                                        contentDescription = stringResource(id = R.string.skip_back),
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(96.dp)) {
+                                    CircularProgressIndicator(
+                                        progress = { currentPosMs.coerceIn(0, totalDuration).toFloat() / totalDuration },
+                                        modifier = Modifier.fillMaxSize(),
+                                        color = MaterialTheme.colorScheme.secondary,
+                                        trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                                        strokeWidth = 4.dp
+                                    )
+                                    FilledIconButton(
+                                        onClick = onTogglePlayPause,
+                                        modifier = Modifier.size(80.dp),
+                                        colors = IconButtonDefaults.filledIconButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.secondary,
+                                            contentColor = MaterialTheme.colorScheme.onSecondary
+                                        )
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(id = if (playerState.isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
+                                            contentDescription = stringResource(id = R.string.play_pause),
+                                            modifier = Modifier.size(38.dp)
+                                        )
+                                    }
+                                }
+                                FilledTonalIconButton(
+                                    onClick = onSkipForward,
+                                    modifier = Modifier.size(52.dp),
+                                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                    )
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_forward_15),
+                                        contentDescription = stringResource(id = R.string.skip_forward),
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            }
+
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                IconButton(
+                                    onClick = {
+                                        clipStartMs = if (isRecordingClip) -1L else currentPosMs
+                                    },
+                                    enabled = playerState.currentMediaId != 0L
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_fiber_manual_record),
+                                        contentDescription = stringResource(
+                                            if (isRecordingClip) R.string.clip_record_stop else R.string.clip_record_start
+                                        ),
+                                        tint = if (isRecordingClip) Color(0xFFD32F2F)
+                                        else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        val start = clipStartMs
+                                        val end = currentPosMs
+                                        clipStartMs = -1L
+                                        if (end > start && start >= 0L) onShareClip(start, end)
+                                    },
+                                    enabled = isRecordingClip
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_content_cut),
+                                        contentDescription = stringResource(id = R.string.clip_cut_share)
+                                    )
+                                }
                             }
                         }
 

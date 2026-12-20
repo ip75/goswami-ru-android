@@ -124,5 +124,14 @@
     <string name="download_path_unresolved">Cannot resolve selected folder to a local path. Previous path kept.</string>
     <string name="search_date_hint">dd.MM.yyyy</string>
     <string name="search_load_more_failed">Could not load more results</string>
+
+    <!-- Clip sharing -->
+    <string name="clip_record_start">Mark clip start</string>
+    <string name="clip_record_stop">Cancel clip mark</string>
+    <string name="clip_cut_share">Cut and share clip</string>
+    <string name="clip_recording">REC</string>
+    <string name="clip_no_source">Download the track first to cut a clip</string>
+    <string name="clip_share_title">Share audio clip</string>
+    <string name="clip_failed">Could not create clip</string>
 </resources>
 
