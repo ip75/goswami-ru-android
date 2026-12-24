@@ -22,6 +22,7 @@ class MediaRepository(private val context: Context) {
 
     private val db = AppDatabase.getInstance(context)
     private val favDao = db.favouritesDao()
+    private val playlistsDao = db.playlistsDao()
     private val queueDao = db.queueDao()
     private val notesDao = db.trackNotesDao()
     private val settingsDao = db.settingsDao()
@@ -373,9 +374,13 @@ class MediaRepository(private val context: Context) {
         }
     }
 
-    // ── Favourites ────────────────────────────────────────────────────────────
+    // ── Favourites / Playlists ────────────────────────────────────────────────
 
     fun getFavourites(): Flow<List<FavouriteEntity>> = favDao.getAll()
+    fun getRootFavourites(): Flow<List<FavouriteEntity>> = favDao.getRoot()
+    fun getFavouritesByPlaylist(playlistId: Long): Flow<List<FavouriteEntity>> = favDao.getByPlaylist(playlistId)
+    fun getPlaylists(): Flow<List<PlaylistEntity>> = playlistsDao.getAll()
+    suspend fun getPlaylistsOnce(): List<PlaylistEntity> = withContext(Dispatchers.IO) { playlistsDao.getAllOnce() }
 
     suspend fun addToFavourites(item: SearchResultItem) = withContext(Dispatchers.IO) {
         when (item) {
@@ -390,7 +395,8 @@ class MediaRepository(private val context: Context) {
                     description = item.description,
                     occurrenceDateMs = item.occurrenceDateMs,
                     locationName = item.locationName,
-                    tagsJson = tagsToJson(item.tags)
+                    tagsJson = tagsToJson(item.tags),
+                    playlistId = null
                 ))
             }
             is SearchResultItem.AudioCollection -> {
@@ -399,10 +405,35 @@ class MediaRepository(private val context: Context) {
                 favDao.insert(FavouriteEntity(
                     mediaId = item.id, isCollection = true, position = pos,
                     title = item.fullName, fileUrl = "", localPath = "",
-                    imageBase64 = item.imageBase64, durationMs = 0
+                    imageBase64 = item.imageBase64, durationMs = 0,
+                    playlistId = null
                 ))
             }
         }
+    }
+
+    suspend fun createPlaylist(name: String): Long = withContext(Dispatchers.IO) {
+        val trimmed = name.trim()
+        require(trimmed.isNotEmpty()) { "Playlist name is empty" }
+        val pos = (playlistsDao.maxPosition() ?: -1) + 1
+        playlistsDao.insert(PlaylistEntity(name = trimmed, position = pos))
+    }
+
+    suspend fun renamePlaylist(id: Long, name: String) = withContext(Dispatchers.IO) {
+        val trimmed = name.trim()
+        require(trimmed.isNotEmpty()) { "Playlist name is empty" }
+        playlistsDao.rename(id, trimmed)
+    }
+
+    suspend fun deletePlaylist(id: Long) = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            favDao.deleteByPlaylist(id)
+            playlistsDao.deleteById(id)
+        }
+    }
+
+    suspend fun moveFavouriteToPlaylist(favId: Long, playlistId: Long?) = withContext(Dispatchers.IO) {
+        favDao.moveToPlaylist(favId, playlistId)
     }
 
     suspend fun removeFavourite(id: Long) = withContext(Dispatchers.IO) {
@@ -410,6 +441,11 @@ class MediaRepository(private val context: Context) {
     }
 
     suspend fun clearFavourites() = withContext(Dispatchers.IO) { favDao.deleteAll() }
+    suspend fun clearRootFavourites() = withContext(Dispatchers.IO) { favDao.deleteAllRoot() }
+
+    suspend fun clearPlaylistFavourites(playlistId: Long) = withContext(Dispatchers.IO) {
+        favDao.deleteByPlaylist(playlistId)
+    }
 
     suspend fun saveCurrentFavPosition(pos: Int, ms: Long) = withContext(Dispatchers.IO) {
         settingsDao.updateFavPlayback(pos, ms)
@@ -624,6 +660,17 @@ class MediaRepository(private val context: Context) {
                 }
                 root.put("queue", qArr)
 
+                val pArr = JSONArray()
+                playlistsDao.getAllOnce().forEach { p ->
+                    val o = JSONObject()
+                    o.put("id", p.id)
+                    o.put("name", p.name)
+                    o.put("position", p.position)
+                    o.put("createdAt", p.createdAt)
+                    pArr.put(o)
+                }
+                root.put("playlists", pArr)
+
                 val fArr = JSONArray()
                 favDao.getAllOnce().forEach { f ->
                     val o = JSONObject()
@@ -640,6 +687,7 @@ class MediaRepository(private val context: Context) {
                     o.put("occurrenceDateMs", f.occurrenceDateMs)
                     o.put("locationName", f.locationName)
                     o.put("tagsJson", f.tagsJson)
+                    if (f.playlistId != null) o.put("playlistId", f.playlistId) else o.put("playlistId", JSONObject.NULL)
                     fArr.put(o)
                 }
                 root.put("favourites", fArr)
@@ -690,6 +738,19 @@ class MediaRepository(private val context: Context) {
                 }
             } else null
 
+            val parsedPlaylists = if (restoreLibrary && root.has("playlists")) {
+                val arr = root.getJSONArray("playlists")
+                List(arr.length()) { i ->
+                    val o = arr.getJSONObject(i)
+                    PlaylistEntity(
+                        id = o.optLong("id", 0),
+                        name = o.optString("name"),
+                        position = o.optInt("position", i),
+                        createdAt = o.optLong("createdAt", System.currentTimeMillis())
+                    )
+                }
+            } else null
+
             val parsedFavs = if (restoreLibrary && root.has("favourites")) {
                 val arr = root.getJSONArray("favourites")
                 List(arr.length()) { i ->
@@ -707,7 +768,8 @@ class MediaRepository(private val context: Context) {
                         description = o.optString("description"),
                         occurrenceDateMs = o.optLong("occurrenceDateMs"),
                         locationName = o.optString("locationName"),
-                        tagsJson = o.optString("tagsJson", "[]")
+                        tagsJson = o.optString("tagsJson", "[]"),
+                        playlistId = if (o.has("playlistId") && !o.isNull("playlistId")) o.optLong("playlistId") else null
                     )
                 }
             } else null
@@ -750,8 +812,16 @@ class MediaRepository(private val context: Context) {
                         queueDao.deleteAll()
                         if (it.isNotEmpty()) queueDao.insertAll(it)
                     }
-                    parsedFavs?.let {
+                    parsedPlaylists?.let {
                         favDao.deleteAll()
+                        playlistsDao.deleteAll()
+                        if (it.isNotEmpty()) playlistsDao.insertAll(it)
+                    }
+                    parsedFavs?.let {
+                        if (parsedPlaylists == null) {
+                            favDao.deleteAll()
+                            playlistsDao.deleteAll()
+                        }
                         if (it.isNotEmpty()) favDao.insertAll(it)
                     }
                     parsedNotes?.let {

@@ -34,7 +34,16 @@ data class FavouriteEntity(
     val description: String = "",
     val occurrenceDateMs: Long = 0,
     val locationName: String = "",
-    val tagsJson: String = "[]"
+    val tagsJson: String = "[]",
+    val playlistId: Long? = null
+)
+
+@Entity(tableName = "playlists")
+data class PlaylistEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val position: Int = 0,
+    val createdAt: Long = System.currentTimeMillis()
 )
 
 @Entity(tableName = "queue")
@@ -86,6 +95,12 @@ interface FavouritesDao {
     @Query("SELECT * FROM favourites ORDER BY position ASC")
     fun getAll(): Flow<List<FavouriteEntity>>
 
+    @Query("SELECT * FROM favourites WHERE playlistId IS NULL ORDER BY position ASC")
+    fun getRoot(): Flow<List<FavouriteEntity>>
+
+    @Query("SELECT * FROM favourites WHERE playlistId = :playlistId ORDER BY position ASC")
+    fun getByPlaylist(playlistId: Long): Flow<List<FavouriteEntity>>
+
     @Query("SELECT * FROM favourites ORDER BY position ASC")
     suspend fun getAllOnce(): List<FavouriteEntity>
 
@@ -101,11 +116,20 @@ interface FavouritesDao {
     @Query("DELETE FROM favourites WHERE id = :id")
     suspend fun deleteById(id: Long)
 
+    @Query("DELETE FROM favourites WHERE playlistId = :playlistId")
+    suspend fun deleteByPlaylist(playlistId: Long)
+
+    @Query("DELETE FROM favourites WHERE playlistId IS NULL")
+    suspend fun deleteAllRoot()
+
     @Query("DELETE FROM favourites")
     suspend fun deleteAll()
 
     @Query("UPDATE favourites SET position = :pos WHERE id = :id")
     suspend fun updatePosition(id: Long, pos: Int)
+
+    @Query("UPDATE favourites SET playlistId = :playlistId WHERE id = :id")
+    suspend fun moveToPlaylist(id: Long, playlistId: Long?)
 
     @Query("UPDATE favourites SET lastPositionMs = :posMs WHERE mediaId = :mediaId")
     suspend fun updateLastPosition(mediaId: Long, posMs: Long)
@@ -121,6 +145,36 @@ interface FavouritesDao {
 
     @Query("SELECT COUNT(*) FROM favourites WHERE mediaId = :mediaId AND isCollection = :isCollection")
     suspend fun exists(mediaId: Long, isCollection: Boolean): Int
+}
+
+@Dao
+interface PlaylistsDao {
+    @Query("SELECT * FROM playlists ORDER BY position ASC, createdAt ASC")
+    fun getAll(): Flow<List<PlaylistEntity>>
+
+    @Query("SELECT * FROM playlists ORDER BY position ASC, createdAt ASC")
+    suspend fun getAllOnce(): List<PlaylistEntity>
+
+    @Query("SELECT * FROM playlists WHERE id = :id")
+    suspend fun getById(id: Long): PlaylistEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(item: PlaylistEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<PlaylistEntity>)
+
+    @Query("UPDATE playlists SET name = :name WHERE id = :id")
+    suspend fun rename(id: Long, name: String)
+
+    @Query("DELETE FROM playlists WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM playlists")
+    suspend fun deleteAll()
+
+    @Query("SELECT MAX(position) FROM playlists")
+    suspend fun maxPosition(): Int?
 }
 
 @Dao

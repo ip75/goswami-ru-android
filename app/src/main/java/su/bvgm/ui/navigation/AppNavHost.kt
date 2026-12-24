@@ -151,7 +151,7 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                         onNavigate = { route ->
                             when (route) {
                                 NavRoute.Search -> navController.navigate(NavRoute.Search.createRoute())
-                                NavRoute.Favourites -> navController.navigate(NavRoute.Favourites.route)
+                                NavRoute.Favourites -> navController.navigate(NavRoute.Favourites.createRoute())
                                 NavRoute.Queue -> navController.navigate(NavRoute.Queue.route)
                                 NavRoute.Settings -> navController.navigate(NavRoute.Settings.route)
                                 NavRoute.About -> navController.navigate(NavRoute.About.route)
@@ -163,7 +163,7 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                             navController.navigate(NavRoute.Search.createRoute(query))
                         },
                         onOpenQueue = { navController.navigate(NavRoute.Queue.route) },
-                        onOpenFavourites = { navController.navigate(NavRoute.Favourites.route) },
+                        onOpenFavourites = { navController.navigate(NavRoute.Favourites.createRoute()) },
                         onShareClip = { startMs, endMs ->
                             val mediaId = playerState.currentMediaId
                             scope.launch {
@@ -250,18 +250,39 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                         onLibraryRestored = { playerVM.rebindQueueTop(activity) }
                     )
                 }
-                composable(NavRoute.Favourites.route) {
+                composable(
+                    route = NavRoute.Favourites.route,
+                    arguments = listOf(
+                        navArgument("playlistId") { type = androidx.navigation.NavType.LongType; defaultValue = -1L },
+                        navArgument("name") { type = androidx.navigation.NavType.StringType; defaultValue = "" }
+                    )
+                ) { backStackEntry ->
+                    val playlistIdArg = backStackEntry.arguments?.getLong("playlistId") ?: -1L
+                    val playlistId = playlistIdArg.takeIf { it > 0 }
+                    val playlistName = backStackEntry.arguments?.getString("name").orEmpty()
+                    val isRoot = playlistId == null
+
+                    var playlists by remember { mutableStateOf(emptyList<su.bvgm.data.db.PlaylistEntity>()) }
                     var favourites by remember { mutableStateOf(emptyList<FavouriteEntity>()) }
                     LaunchedEffect(Unit) {
-                        repository.getFavourites().collect { favourites = it }
+                        repository.getPlaylists().collect { playlists = it }
                     }
+                    LaunchedEffect(playlistId) {
+                        val flow = if (playlistId == null) repository.getRootFavourites() else repository.getFavouritesByPlaylist(playlistId)
+                        flow.collect { favourites = it }
+                    }
+
                     FavouritesScreen(
+                        title = if (isRoot) activity.getString(R.string.favourites) else playlistName,
+                        isRoot = isRoot,
+                        playlists = if (isRoot) playlists else emptyList(),
                         favourites = favourites,
+                        allPlaylists = playlists,
                         onPlay = { fav ->
                             scope.launch {
                                 val top = repository.playFavouriteNow(fav)
                                 playerVM.playFromQueueEntity(top, activity)
-                                navController.popBackStack()
+                                navController.popBackStack(NavRoute.Main.route, inclusive = false)
                             }
                         },
                         onAddToQueue = { fav ->
@@ -285,9 +306,21 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                             }
                         },
                         onClear = {
-                            scope.launch { repository.clearFavourites() }
+                            scope.launch {
+                                if (playlistId == null) repository.clearRootFavourites() else repository.clearPlaylistFavourites(playlistId)
+                            }
                         },
-                        onBackClick = { navController.popBackStack() }
+                        onBackClick = { navController.popBackStack() },
+                        onCreatePlaylist = { name -> scope.launch { runCatching { repository.createPlaylist(name) } } },
+                        onRenamePlaylist = { pl, name -> scope.launch { runCatching { repository.renamePlaylist(pl.id, name) } } },
+                        onDeletePlaylist = { pl ->
+                            scope.launch {
+                                repository.deletePlaylist(pl.id)
+                                if (playlistId == pl.id) navController.popBackStack()
+                            }
+                        },
+                        onOpenPlaylist = { pl -> navController.navigate(NavRoute.Favourites.createRoute(pl.id, pl.name)) },
+                        onMoveToPlaylist = { fav, targetPlaylistId -> scope.launch { repository.moveFavouriteToPlaylist(fav.id, targetPlaylistId) } }
                     )
                 }
                 composable(NavRoute.Queue.route) {

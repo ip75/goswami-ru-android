@@ -9,6 +9,16 @@
     <!-- Navigation -->
     <string name="back">Back</string>
     <string name="favourites">Favourites</string>
+    <string name="playlists">Playlists</string>
+    <string name="new_playlist">New playlist</string>
+    <string name="playlist_name">Playlist name</string>
+    <string name="rename_playlist">Rename playlist</string>
+    <string name="delete_playlist">Delete playlist</string>
+    <string name="delete_playlist_confirm">Delete this playlist and all audio in it?</string>
+    <string name="move_to_playlist">Move to playlist</string>
+    <string name="no_playlist">No playlist</string>
+    <string name="create">Create</string>
+    <string name="rename">Rename</string>
     <string name="queue">Queue</string>
     <string name="settings">Settings</string>
     <string name="about">About</string>

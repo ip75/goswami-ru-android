@@ -9,6 +9,16 @@
     <!-- Navigation -->
     <string name="back">Назад</string>
     <string name="favourites">Избранное</string>
+    <string name="playlists">Плейлисты</string>
+    <string name="new_playlist">Новый плейлист</string>
+    <string name="playlist_name">Название плейлиста</string>
+    <string name="rename_playlist">Переименовать плейлист</string>
+    <string name="delete_playlist">Удалить плейлист</string>
+    <string name="delete_playlist_confirm">Удалить плейлист и всё аудио в нём?</string>
+    <string name="move_to_playlist">В плейлист</string>
+    <string name="no_playlist">Без плейлиста</string>
+    <string name="create">Создать</string>
+    <string name="rename">Переименовать</string>
     <string name="queue">Очередь</string>
     <string name="settings">Настройки</string>
     <string name="about">О программе</string>

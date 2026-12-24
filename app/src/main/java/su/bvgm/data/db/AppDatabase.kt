@@ -8,16 +8,18 @@ import androidx.room.RoomDatabase
 @Database(
     entities = [
         FavouriteEntity::class,
+        PlaylistEntity::class,
         QueueEntity::class,
         TrackNoteEntity::class,
         SettingsEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun favouritesDao(): FavouritesDao
+    abstract fun playlistsDao(): PlaylistsDao
     abstract fun queueDao(): QueueDao
     abstract fun trackNotesDao(): TrackNotesDao
     abstract fun settingsDao(): SettingsDao

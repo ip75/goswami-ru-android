@@ -192,4 +192,5 @@ Before reporting a task as finished, run:
 ## Future improvements
 
 - **Audio clip sharing:** support OGG/Opus export (transcode) in addition to MP3 frame cut; better for size/quality.
+- **New-audio notifications:** push notifications when new audio appears in the library (FCM/client subscription + server-side trigger).
 

@@ -569,6 +569,15 @@ fun SearchScreen(
                                             }
                                         }
                                     }
+                                } else if (uiStateValue.hasMore) {
+                                    item {
+                                        Box(
+                                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                                        }
+                                    }
                                 }
                             }
                         }

@@ -8,7 +8,11 @@ sealed class NavRoute(val route: String) {
         fun createRoute(query: String = ""): String = "search?query=${Uri.encode(query)}"
     }
     object Settings : NavRoute("settings")
-    object Favourites : NavRoute("favourites")
+    object Favourites : NavRoute("favourites?playlistId={playlistId}&name={name}") {
+        fun createRoute(playlistId: Long? = null, name: String? = null): String {
+            return if (playlistId == null) "favourites?playlistId=-1&name=" else "favourites?playlistId=$playlistId&name=${Uri.encode(name.orEmpty())}"
+        }
+    }
     object Queue : NavRoute("queue")
     object About : NavRoute("about")
     object TrackNotes : NavRoute("track_notes")
