@@ -379,7 +379,7 @@ class MediaRepository(private val context: Context) {
     fun getFavourites(): Flow<List<FavouriteEntity>> = favDao.getAll()
     fun getRootFavourites(): Flow<List<FavouriteEntity>> = favDao.getRoot()
     fun getFavouritesByPlaylist(playlistId: Long): Flow<List<FavouriteEntity>> = favDao.getByPlaylist(playlistId)
-    fun getPlaylists(): Flow<List<PlaylistEntity>> = playlistsDao.getAll()
+    fun getPlaylists(): Flow<List<PlaylistWithCount>> = playlistsDao.getAllWithCount()
     suspend fun getPlaylistsOnce(): List<PlaylistEntity> = withContext(Dispatchers.IO) { playlistsDao.getAllOnce() }
 
     suspend fun addToFavourites(item: SearchResultItem) = withContext(Dispatchers.IO) {

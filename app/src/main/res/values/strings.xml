@@ -74,6 +74,8 @@
     <string name="collection">Collection</string>
     <string name="list_empty">List is empty</string>
     <string name="clear_list">Clear list</string>
+    <string name="clear_list_confirm">Delete all items from this list?</string>
+    <string name="more_options">More options</string>
 
     <!-- Settings -->
     <string name="server_settings">Server settings</string>

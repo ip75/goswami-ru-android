@@ -262,7 +262,7 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                     val playlistName = backStackEntry.arguments?.getString("name").orEmpty()
                     val isRoot = playlistId == null
 
-                    var playlists by remember { mutableStateOf(emptyList<su.bvgm.data.db.PlaylistEntity>()) }
+                    var playlists by remember { mutableStateOf(emptyList<su.bvgm.data.db.PlaylistWithCount>()) }
                     var favourites by remember { mutableStateOf(emptyList<FavouriteEntity>()) }
                     LaunchedEffect(Unit) {
                         repository.getPlaylists().collect { playlists = it }
@@ -277,7 +277,7 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                         isRoot = isRoot,
                         playlists = if (isRoot) playlists else emptyList(),
                         favourites = favourites,
-                        allPlaylists = playlists,
+                        allPlaylists = playlists.map { it.playlist },
                         onPlay = { fav ->
                             scope.launch {
                                 val top = repository.playFavouriteNow(fav)

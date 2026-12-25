@@ -1,6 +1,7 @@
 package su.bvgm.ui.favourites
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,16 +21,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,21 +50,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import su.bvgm.R
 import su.bvgm.data.db.FavouriteEntity
 import su.bvgm.data.db.PlaylistEntity
+import su.bvgm.data.db.PlaylistWithCount
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FavouritesScreen(
     title: String,
     isRoot: Boolean,
-    playlists: List<PlaylistEntity>,
+    playlists: List<PlaylistWithCount>,
     favourites: List<FavouriteEntity>,
     allPlaylists: List<PlaylistEntity>,
     onPlay: (FavouriteEntity) -> Unit,
@@ -79,6 +87,7 @@ fun FavouritesScreen(
     var renameTarget by remember { mutableStateOf<PlaylistEntity?>(null) }
     var deleteTarget by remember { mutableStateOf<PlaylistEntity?>(null) }
     var moveTarget by remember { mutableStateOf<FavouriteEntity?>(null) }
+    var showClearConfirm by remember { mutableStateOf(false) }
 
     if (showCreateDialog) {
         NameDialog(
@@ -113,46 +122,89 @@ fun FavouritesScreen(
             }
         )
     }
-    moveTarget?.let { fav ->
+    if (showClearConfirm) {
         AlertDialog(
-            onDismissRequest = { moveTarget = null },
-            title = { Text(stringResource(R.string.move_to_playlist)) },
-            text = {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Surface(
-                        onClick = { moveTarget = null; onMoveToPlaylist(fav, null) },
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.fillMaxWidth()
+            onDismissRequest = { showClearConfirm = false },
+            title = { Text(stringResource(R.string.clear_list)) },
+            text = { Text(stringResource(R.string.clear_list_confirm)) },
+            confirmButton = {
+                TextButton(onClick = { showClearConfirm = false; onClear() }) {
+                    Text(stringResource(R.string.delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearConfirm = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
+    moveTarget?.let { fav ->
+        var selectedId by remember(fav.id) { mutableStateOf(fav.playlistId) }
+        Dialog(onDismissRequest = { moveTarget = null }) {
+            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
+                Column(modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            stringResource(R.string.no_playlist),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                            text = stringResource(R.string.playlists),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f)
                         )
+                        IconButton(onClick = { moveTarget = null }) {
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.close))
+                        }
                     }
-                    allPlaylists.forEach { pl ->
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Surface(
-                            onClick = { moveTarget = null; onMoveToPlaylist(fav, pl.id) },
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier.fillMaxWidth()
+                    if (allPlaylists.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.list_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
+                        )
+                        TextButton(
+                            onClick = { moveTarget = null; showCreateDialog = true },
+                            modifier = Modifier.padding(start = 4.dp)
                         ) {
-                            Text(
-                                pl.name,
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
-                            )
+                            Text(stringResource(R.string.new_playlist))
+                        }
+                    } else {
+                        LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                            items(allPlaylists, key = { it.id }) { pl ->
+                                val checked = selectedId == pl.id
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (checked) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                                        .clickable {
+                                            val newId = if (checked) null else pl.id
+                                            selectedId = newId
+                                            onMoveToPlaylist(fav.copy(playlistId = newId), newId)
+                                        }
+                                        .padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = pl.name,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                    )
+                                    Checkbox(
+                                        checked = checked,
+                                        onCheckedChange = {
+                                            val newId = if (checked) null else pl.id
+                                            selectedId = newId
+                                            onMoveToPlaylist(fav.copy(playlistId = newId), newId)
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { moveTarget = null }) { Text(stringResource(R.string.cancel)) }
             }
-        )
+        }
     }
 
     Scaffold(
@@ -174,7 +226,7 @@ fun FavouritesScreen(
                         }
                     }
                     if (favourites.isNotEmpty()) {
-                        IconButton(onClick = onClear) {
+                        IconButton(onClick = { showClearConfirm = true }) {
                             Icon(Icons.Default.Delete, contentDescription = stringResource(id = R.string.clear_list))
                         }
                     }
@@ -215,12 +267,13 @@ fun FavouritesScreen(
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
                         )
                     }
-                    items(playlists, key = { "pl-${it.id}" }) { pl ->
+                    items(playlists, key = { "pl-${it.playlist.id}" }) { pl ->
                         PlaylistItemCard(
-                            playlist = pl,
-                            onOpen = { onOpenPlaylist(pl) },
-                            onRename = { renameTarget = pl },
-                            onDelete = { deleteTarget = pl }
+                            playlist = pl.playlist,
+                            audioCount = pl.audioCount,
+                            onOpen = { onOpenPlaylist(pl.playlist) },
+                            onRename = { renameTarget = pl.playlist },
+                            onDelete = { deleteTarget = pl.playlist }
                         )
                     }
                     if (favourites.isNotEmpty()) {
@@ -275,6 +328,7 @@ private fun NameDialog(
 @Composable
 private fun PlaylistItemCard(
     playlist: PlaylistEntity,
+    audioCount: Int,
     onOpen: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
@@ -291,7 +345,11 @@ private fun PlaylistItemCard(
         ) {
             Surface(modifier = Modifier.size(40.dp), shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.primary) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text("PL", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp), color = MaterialTheme.colorScheme.onPrimary)
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.List,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary
+                    )
                 }
             }
             Spacer(modifier = Modifier.width(12.dp))
@@ -303,9 +361,20 @@ private fun PlaylistItemCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer
+            ) {
+                Text(
+                    text = audioCount.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
             Box {
                 IconButton(onClick = { showMenu = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_options), tint = MaterialTheme.colorScheme.onSurface)
                 }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, onClick = { showMenu = false; onRename() })
@@ -366,7 +435,7 @@ fun FavouriteItemCard(
             }
             Box {
                 IconButton(onClick = { showMenu = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_options), tint = MaterialTheme.colorScheme.onSurface)
                 }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                     DropdownMenuItem(text = { Text(text = stringResource(id = R.string.play)) }, onClick = { showMenu = false; onPlay() })

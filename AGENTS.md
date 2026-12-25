@@ -15,11 +15,12 @@ Min SDK: 26
 
 ## How to work with me
 
-I am an experienced backend engineer (Go, C/C++, assembly) with almost no Android or UI experience.
+I am an experienced backend engineer (Go, C/C++, assembly) with almost no Android or UI/UX experience.
 
 - Reply to me in Russian. Code, identifiers, comments, and commit messages are in English.
 - The first time you use an Android term (Composable, ViewModel, Manifest, Service, Gradle plugin), add a one-line explanation. Analogies to backend concepts are welcome.
-- Make UI design decisions yourself, defaulting to Material 3. If a choice really is mine, offer at most 2 options with a recommendation.
+- I do not understand design/UI/UX. Do not expect me to choose layouts, colors, states, or interaction patterns. Proactively suggest good UI/UX solutions and explain them briefly (what the user sees and why it is better). When there is a real choice, offer at most 2 options with a clear recommendation.
+- For any UI work, follow Material 3 and the installed UI skills (compose-expert, mobile-android-design, visual-design-foundations, accessibility, etc.): clear hierarchy, obvious states (loading/empty/error/selected/disabled), touch targets >= 48dp, good contrast, predictable feedback, and no confusing decoration.
 - Work in small steps. After every step the project must build and run. Tell me what I can open and check by hand.
 - Do not add a dependency without saying why it is needed. Do not refactor anything I did not ask about.
 - Do not say "done" until the build and tests pass. State explicitly what was verified and what was not (e.g. "playback on a real device not verified").

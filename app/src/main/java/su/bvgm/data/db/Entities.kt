@@ -46,6 +46,11 @@ data class PlaylistEntity(
     val createdAt: Long = System.currentTimeMillis()
 )
 
+data class PlaylistWithCount(
+    @Embedded val playlist: PlaylistEntity,
+    val audioCount: Int
+)
+
 @Entity(tableName = "queue")
 data class QueueEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -151,6 +156,13 @@ interface FavouritesDao {
 interface PlaylistsDao {
     @Query("SELECT * FROM playlists ORDER BY position ASC, createdAt ASC")
     fun getAll(): Flow<List<PlaylistEntity>>
+
+    @Query(
+        "SELECT p.*, COUNT(f.id) AS audioCount FROM playlists p " +
+            "LEFT JOIN favourites f ON f.playlistId = p.id " +
+            "GROUP BY p.id ORDER BY p.position ASC, p.createdAt ASC"
+    )
+    fun getAllWithCount(): Flow<List<PlaylistWithCount>>
 
     @Query("SELECT * FROM playlists ORDER BY position ASC, createdAt ASC")
     suspend fun getAllOnce(): List<PlaylistEntity>

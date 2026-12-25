@@ -41,11 +41,18 @@ Builds:
     gradle:
       - yes
 
+  - versionName: 1.2.1
+    versionCode: 6
+    commit: v1.2.1
+    subdir: app
+    gradle:
+      - yes
+
 AntiFeatures:
   NonFreeNet:
     en-US: Depends on the goswami.ru backend service for catalog/search/streaming.
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 1.2.0
-CurrentVersionCode: 5
+CurrentVersion: 1.2.1
+CurrentVersionCode: 6

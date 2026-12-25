@@ -74,6 +74,8 @@
     <string name="collection">Коллекция</string>
     <string name="list_empty">Список пуст</string>
     <string name="clear_list">Очистить список</string>
+    <string name="clear_list_confirm">Удалить все элементы из этого списка?</string>
+    <string name="more_options">Ещё</string>
 
     <!-- Settings -->
     <string name="server_settings">Параметры сервера</string>
