@@ -83,6 +83,7 @@ fun SettingsScreen(
         stringResource(R.string.lang_en) to "en",
     )
     var selectedLanguageTag by remember { mutableStateOf("") }
+    var savedLanguageTag by remember { mutableStateOf("") }
     var langExpanded by remember { mutableStateOf(false) }
     var portExpanded by remember { mutableStateOf(false) }
 
@@ -106,6 +107,7 @@ fun SettingsScreen(
         savedDownloadPath = downloadPath
         val current = AppCompatDelegate.getApplicationLocales().toLanguageTags()
         selectedLanguageTag = langs.firstOrNull { it.second == current }?.second ?: ""
+        savedLanguageTag = selectedLanguageTag
     }
 
     val pickDir = rememberLauncherForActivityResult(OpenDocumentTree()) { uri ->
@@ -210,7 +212,6 @@ fun SettingsScreen(
                                 onClick = {
                                     selectedLanguageTag = tag
                                     langExpanded = false
-                                    AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
                                 }
                             )
                         }
@@ -334,16 +335,23 @@ fun SettingsScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                val isDirty = host != savedHost || port != savedPort || useTls != savedUseTls || downloadPath != savedDownloadPath
+                val isDirty = host != savedHost || port != savedPort || useTls != savedUseTls ||
+                    downloadPath != savedDownloadPath || selectedLanguageTag != savedLanguageTag
                 Row(modifier = Modifier.fillMaxWidth()) {
                     TextButton(
-                        onClick = onNavigateUp,
+                        onClick = {
+                            if (selectedLanguageTag != savedLanguageTag) {
+                                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(savedLanguageTag))
+                            }
+                            onNavigateUp()
+                        },
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(text = stringResource(R.string.cancel))
                     }
                     TextButton(
                         onClick = {
+                            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(selectedLanguageTag))
                             val portVal = port.toIntOrNull() ?: DEFAULT_PORT
                             val current = settings
                                 ?: AppSettings(
@@ -364,6 +372,7 @@ fun SettingsScreen(
                             savedPort = port
                             savedUseTls = useTls
                             savedDownloadPath = downloadPath
+                            savedLanguageTag = selectedLanguageTag
                             settings = updated
                             Toast.makeText(context, R.string.settings_saved, Toast.LENGTH_SHORT).show()
                         },
