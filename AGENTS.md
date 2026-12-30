@@ -126,7 +126,7 @@ Before reporting a task as finished, run:
 ## Dev commands (remembered)
 
 - **Gradle (no `gradlew` in repo).** From project root, PowerShell:
-  `& "C:\Users\IP\.gradle\wrapper\dists\gradle-9.9.3-bin\190gi9k6l4f1fob4sut7oct5\gradle-9.9.3\bin\gradle.bat" assembleDebug --console=plain` (also `testDebugUnitTest`, `lintDebug`). First run needs a long timeout.
+  `& "C:\Users\IP\.gradle\wrapper\dists\gradle-9.9.4-bin\cz5288b31tb0e8cpplasp7z5l\gradle-9.9.4\bin\gradle.bat" assembleDebug --console=plain` (also `testDebugUnitTest`, `lintDebug`). First run needs a long timeout.
 - **Run/check on emulator (I use adb; Android Studio equivalent: Run 'app' Shift+F10 on the selected device).** Emulator `emulator-5554` (API 37), package `su.bvgm`.
   `adb install -r app\build\outputs\apk\debug\app-debug.apk`
   `adb shell am force-stop su.bvgm; adb shell am start -n su.bvgm/.ui.main.MainActivity`
@@ -189,6 +189,12 @@ Before reporting a task as finished, run:
 - **App settings** covers `AppSettings` (server host/port/TLS, download path, saved playback positions in settings).
 - **Notes, queue & favorites** covers the `track_notes`, `queue`, and `favourites` tables (sticker notes with their audio position/color/text, and the ordered queue/favorites with `lastPositionMs`).
 - Backup exports selected sections to a JSON file (`format=bvgm-backup`, versioned). Restore reads a backup JSON and replaces the selected sections (library sections are cleared then inserted). Unknown JSON fields are ignored.
+
+## Google Play (registration/release, later)
+
+- `RECORD_AUDIO` is declared in `AndroidManifest.xml` and requested at runtime when voice search is used. This is not enough by itself for Play.
+- Before Play release, fill Play Console **Data safety** honestly: microphone/audio is used for voice search; speech may be processed by the device speech recognition service (often Google) depending on the device. Update the privacy policy to match.
+- If cloud speech processing is used in practice, reflect that in Data safety/privacy policy. Re-check this when publishing.
 
 ## Future improvements
 

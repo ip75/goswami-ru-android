@@ -88,6 +88,7 @@ message MediaFilter {
   bool with_transcript = 170;
   OrderBy order_by = 180;
   Direction direction = 190;
+  string semantic_query = 200;
 }
 
 message MediaItem {

@@ -159,8 +159,8 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                                 NavRoute.Main -> {}
                             }
                         },
-                        onSearch = { query ->
-                            navController.navigate(NavRoute.Search.createRoute(query))
+                        onVoiceSearch = { query ->
+                            navController.navigate(NavRoute.Search.createRoute(query, semantic = true))
                         },
                         onOpenQueue = { navController.navigate(NavRoute.Queue.route) },
                         onOpenFavourites = { navController.navigate(NavRoute.Favourites.createRoute()) },
@@ -195,12 +195,19 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                 }
                 composable(
                     route = NavRoute.Search.route,
-                    arguments = listOf(navArgument("query") {
-                        type = androidx.navigation.NavType.StringType
-                        defaultValue = ""
-                    })
+                    arguments = listOf(
+                        navArgument("query") {
+                            type = androidx.navigation.NavType.StringType
+                            defaultValue = ""
+                        },
+                        navArgument("semantic") {
+                            type = androidx.navigation.NavType.BoolType
+                            defaultValue = false
+                        }
+                    )
                 ) { backStackEntry ->
                     val query = backStackEntry.arguments?.getString("query").orEmpty()
+                    val semantic = backStackEntry.arguments?.getBoolean("semantic") == true
                     var collections by remember { mutableStateOf(emptyList<Pair<Long, String>>()) }
                     LaunchedEffect(Unit) {
                         val list = mutableListOf<Pair<Long, String>>()
@@ -218,6 +225,7 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                     }
                     SearchScreen(
                         initialQuery = query,
+                        initialSemantic = semantic,
                         uiState = searchVM.uiState,
                         tagState = searchVM.tagState,
                         collections = collections,
@@ -227,6 +235,13 @@ fun AppNavHost(activity: ComponentActivity, repository: MediaRepository) {
                         onLoadMoreTags = { searchVM.loadMoreTags() },
                         onAddTag = { searchVM.addTag(it) },
                         onRemoveTag = { searchVM.removeTag(it) },
+                        onPlay = { item ->
+                            scope.launch {
+                                val top = repository.playSearchResultNow(item)
+                                playerVM.playFromQueueEntity(top, activity)
+                                navController.popBackStack(NavRoute.Main.route, inclusive = false)
+                            }
+                        },
                         onAddToQueue = { item ->
                             scope.launch {
                                 repository.addToQueue(item)

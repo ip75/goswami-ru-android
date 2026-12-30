@@ -4,8 +4,9 @@ import android.net.Uri
 
 sealed class NavRoute(val route: String) {
     object Main : NavRoute("main")
-    object Search : NavRoute("search?query={query}") {
-        fun createRoute(query: String = ""): String = "search?query=${Uri.encode(query)}"
+    object Search : NavRoute("search?query={query}&semantic={semantic}") {
+        fun createRoute(query: String = "", semantic: Boolean = false): String =
+            "search?query=${Uri.encode(query)}&semantic=$semantic"
     }
     object Settings : NavRoute("settings")
     object Favourites : NavRoute("favourites?playlistId={playlistId}&name={name}") {

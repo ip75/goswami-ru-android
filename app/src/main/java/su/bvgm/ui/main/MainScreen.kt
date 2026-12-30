@@ -1,8 +1,11 @@
 package su.bvgm.ui.main
 
+import android.Manifest
 import android.graphics.BitmapFactory
 import android.util.Base64
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,7 +28,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
@@ -90,7 +92,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -105,6 +106,7 @@ import su.bvgm.data.db.NOTE_COLORS
 import su.bvgm.data.db.TrackNoteEntity
 import su.bvgm.player.PlayerState
 import su.bvgm.ui.navigation.NavRoute
+import su.bvgm.ui.search.rememberVoiceRecognizer
 import su.bvgm.ui.theme.BvgmTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -122,7 +124,7 @@ fun MainScreen(
     onUpdateNote: (TrackNoteEntity) -> Unit,
     onDeleteNote: (Long) -> Unit,
     onNavigate: (NavRoute) -> Unit,
-    onSearch: (String) -> Unit,
+    onVoiceSearch: (String) -> Unit,
     onOpenQueue: () -> Unit,
     onOpenFavourites: () -> Unit,
     onShareClip: (startMs: Long, endMs: Long) -> Unit,
@@ -130,7 +132,17 @@ fun MainScreen(
 ) {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    var searchQuery by remember { mutableStateOf("") }
+    val voice = rememberVoiceRecognizer(onVoiceSearch)
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) voice.start() else voice.onPermissionDenied()
+    }
+    fun startVoice() {
+        voice.clearError()
+        if (voice.hasPermission()) voice.start()
+        else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    }
     var selectedNote by remember { mutableStateOf<TrackNoteEntity?>(null) }
     var editingNote by remember { mutableStateOf<TrackNoteEntity?>(null) }
     val clipboard = LocalClipboardManager.current
@@ -241,27 +253,32 @@ fun MainScreen(
             },
             containerColor = MaterialTheme.colorScheme.background
         ) { innerPadding ->
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .padding(horizontal = 20.dp)
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = { Text(text = stringResource(id = R.string.search_hint), maxLines = 1) },
-                    leadingIcon = { Icon(imageVector = Icons.Default.Search, contentDescription = null) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(28.dp),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { onSearch(searchQuery) }),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp)
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    MainVoiceSearchBar(voice = voice, onMicClick = { startVoice() }, modifier = Modifier.fillMaxWidth())
+                    voice.errorRes?.let { errRes ->
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(errRes),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextButton(onClick = { onNavigate(NavRoute.Search) }) {
+                            Text(text = stringResource(R.string.open_search))
+                        }
+                    }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
 
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -565,7 +582,8 @@ fun MainScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
             }
         }
     }

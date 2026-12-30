@@ -512,6 +512,31 @@ class MediaRepository(private val context: Context) {
         target
     }
 
+    suspend fun playSearchResultNow(item: SearchResultItem): QueueEntity = withContext(Dispatchers.IO) {
+        val all = queueDao.getAllOnce()
+        val (mediaId, isCollection) = when (item) {
+            is SearchResultItem.AudioFile -> item.id to false
+            is SearchResultItem.AudioCollection -> item.id to true
+        }
+        val existing = all.find { it.mediaId == mediaId && it.isCollection == isCollection }
+        val target = when (item) {
+            is SearchResultItem.AudioFile -> (existing ?: QueueEntity(
+                mediaId = item.id, isCollection = false, position = 0,
+                title = item.title, fileUrl = item.fileUrl, localPath = item.localPath,
+                imageBase64 = item.imageBase64, durationMs = item.durationMs,
+                description = item.description, occurrenceDateMs = item.occurrenceDateMs,
+                locationName = item.locationName, tagsJson = tagsToJson(item.tags)
+            )).copy(position = 0)
+            is SearchResultItem.AudioCollection -> (existing ?: QueueEntity(
+                mediaId = item.id, isCollection = true, position = 0,
+                title = item.fullName, fileUrl = "", localPath = "",
+                imageBase64 = item.imageBase64, durationMs = 0
+            )).copy(position = 0)
+        }
+        reassignQueuePositions(target, all)
+        target
+    }
+
     suspend fun addToQueue(item: SearchResultItem) = withContext(Dispatchers.IO) {
         val pos = (queueDao.maxPosition() ?: -1) + 1
         when (item) {

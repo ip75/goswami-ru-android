@@ -64,6 +64,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,6 +92,7 @@ import java.util.Calendar
 @Composable
 fun SearchScreen(
     initialQuery: String,
+    initialSemantic: Boolean = false,
     uiState: StateFlow<SearchUiState>,
     tagState: StateFlow<TagSuggestionsState>,
     collections: List<Pair<Long, String>>,
@@ -100,6 +102,7 @@ fun SearchScreen(
     onLoadMoreTags: () -> Unit,
     onAddTag: (su.bvgm.data.model.TagItem) -> Unit,
     onRemoveTag: (su.bvgm.data.model.TagItem) -> Unit,
+    onPlay: (SearchResultItem) -> Unit,
     onAddToQueue: (SearchResultItem) -> Unit,
     onAddToFavourites: (SearchResultItem) -> Unit,
     onBackClick: () -> Unit
@@ -107,7 +110,8 @@ fun SearchScreen(
     val context = LocalContext.current
     val tags by tagState.collectAsStateWithLifecycle()
     var isFiltersExpanded by remember { mutableStateOf(initialQuery.isEmpty()) }
-    var title by remember { mutableStateOf(initialQuery) }
+    var title by remember { mutableStateOf(if (initialSemantic) "" else initialQuery) }
+    var semanticQuery by rememberSaveable { mutableStateOf(if (initialSemantic) initialQuery else "") }
     var selectedCollectionId by remember { mutableLongStateOf(0L) }
     var withVideo by remember { mutableStateOf(false) }
 
@@ -129,13 +133,13 @@ fun SearchScreen(
         runCatching { dateFmt.parse(it)?.time?.div(1000) }.getOrNull()
     }
 
-    val runSearch: (String) -> Unit = { queryText ->
+    val runSearch: (String, Boolean) -> Unit = { queryText, voice ->
         isFiltersExpanded = false
-        val cleanTitle = queryText.trim()
         val selectedTagIds = tags.selected.map { it.id }
 
         val builder = MediaFilter.newBuilder()
-            .setTitle(cleanTitle)
+            .setTitle(if (voice) "" else queryText.trim())
+            .setSemanticQuery(if (voice) queryText.trim() else semanticQuery.trim())
             .setType(MediaType.audio)
             .setOrderBy(selectedOrderBy)
             .setDirection(selectedDirection)
@@ -152,10 +156,11 @@ fun SearchScreen(
         onStartSearch(builder.build())
     }
 
-    LaunchedEffect(initialQuery) {
+    LaunchedEffect(initialQuery, initialSemantic) {
         if (initialQuery.isNotEmpty()) {
-            title = initialQuery
-            runSearch(initialQuery)
+            title = if (initialSemantic) "" else initialQuery
+            semanticQuery = if (initialSemantic) initialQuery else ""
+            runSearch(initialQuery, initialSemantic)
         }
     }
 
@@ -163,13 +168,17 @@ fun SearchScreen(
         if (tags.items.isEmpty() && tags.selected.isEmpty()) onTagQueryChange("")
     }
 
+    val activeQuery = if (semanticQuery.isNotEmpty()) semanticQuery else title
+    val activeIsVoice = semanticQuery.isNotEmpty()
+    val displayQuery = title.ifEmpty { semanticQuery.trim() }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
                     Text(
-                        text = if (title.isEmpty()) stringResource(id = R.string.search)
-                        else stringResource(id = R.string.search_results_for, title)
+                        text = if (displayQuery.isEmpty()) stringResource(id = R.string.search)
+                        else stringResource(id = R.string.search_results_for, displayQuery)
                     )
                 },
                 navigationIcon = {
@@ -228,11 +237,17 @@ fun SearchScreen(
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp, vertical = 8.dp)
                         ) {
-                            OutlinedTextField(
-                                value = title,
-                                onValueChange = { title = it },
-                                label = { Text(text = stringResource(id = R.string.search_title)) },
-                                singleLine = true,
+                            VoiceSearchControl(
+                                value = if (semanticQuery.isNotEmpty()) semanticQuery else title,
+                                isVoice = semanticQuery.isNotEmpty(),
+                                onValueChange = {
+                                    semanticQuery = ""
+                                    title = it
+                                },
+                                onVoiceResult = {
+                                    title = ""
+                                    semanticQuery = it
+                                },
                                 modifier = Modifier.fillMaxWidth()
                             )
 
@@ -447,7 +462,7 @@ fun SearchScreen(
                             Spacer(modifier = Modifier.height(8.dp))
 
                             Button(
-                                onClick = { runSearch(title) },
+                                onClick = { runSearch(activeQuery, activeIsVoice) },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(text = stringResource(id = R.string.search_apply))
@@ -508,7 +523,7 @@ fun SearchScreen(
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(16.dp))
-                                Button(onClick = { runSearch(title) }) {
+                                Button(onClick = { runSearch(activeQuery, activeIsVoice) }) {
                                     Text(text = stringResource(id = R.string.retry))
                                 }
                             }
@@ -548,6 +563,7 @@ fun SearchScreen(
                                 items(uiStateValue.items) { item ->
                                     SearchResultItemCard(
                                         item = item,
+                                        onPlay = { onPlay(item) },
                                         onAddToQueue = { onAddToQueue(item) },
                                         onAddToFavourites = { onAddToFavourites(item) }
                                     )
@@ -592,6 +608,7 @@ fun SearchScreen(
 @Composable
 fun SearchResultItemCard(
     item: SearchResultItem,
+    onPlay: () -> Unit,
     onAddToQueue: () -> Unit,
     onAddToFavourites: () -> Unit
 ) {
@@ -673,6 +690,13 @@ fun SearchResultItemCard(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false }
                 ) {
+                    DropdownMenuItem(
+                        text = { Text(text = stringResource(id = R.string.play)) },
+                        onClick = {
+                            showMenu = false
+                            onPlay()
+                        }
+                    )
                     DropdownMenuItem(
                         text = { Text(text = stringResource(id = R.string.add_to_queue)) },
                         onClick = {
