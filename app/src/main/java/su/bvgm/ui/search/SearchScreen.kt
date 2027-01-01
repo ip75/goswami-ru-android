@@ -618,6 +618,9 @@ fun SearchResultItemCard(
         is SearchResultItem.AudioFile -> Triple(item.title, item.teaser, "MP3")
         is SearchResultItem.AudioCollection -> Triple(item.shortName, item.annotation, "COL")
     }
+    val dateText = (item as? SearchResultItem.AudioFile)?.occurrenceDateMs
+        ?.takeIf { it > 0L }
+        ?.let { java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(it)) }
 
     Card(
         modifier = Modifier
@@ -666,6 +669,15 @@ fun SearchResultItemCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (dateText != null) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = dateText,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                        maxLines = 1
+                    )
+                }
                 if (teaser.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(

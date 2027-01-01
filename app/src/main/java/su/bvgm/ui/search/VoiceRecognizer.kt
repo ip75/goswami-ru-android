@@ -33,7 +33,31 @@ const val MAX_VOLUME_SAMPLES = 64
 private const val METER_SAMPLE_RATE = 16000
 
 // Shortcut: hardcoded bias terms for speech recognizer; extend when the dictionary grows.
-private val SANSKRIT_BIAS_TERMS = arrayListOf(
+internal fun pickBestHypothesis(candidates: List<String>, terms: List<String> = SANSKRIT_BIAS_TERMS): String {
+    val top = candidates.take(3).map { it.trim() }.filter { it.isNotEmpty() }
+    if (top.isEmpty()) return candidates.firstOrNull()?.trim().orEmpty()
+    val termWords = terms.flatMap { it.lowercase().split(Regex("[\\s-]+")) }
+        .filter { it.length >= 3 }
+        .toSet()
+    val best = top.firstOrNull { hypothesis ->
+        val words = hypothesis.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+        words.any { it in termWords }
+    }
+    return best ?: top.first()
+}
+
+internal fun buildBiasingStrings(terms: List<String> = SANSKRIT_BIAS_TERMS): ArrayList<String> {
+    val out = linkedSetOf<String>()
+    for (term in terms) {
+        val t = term.trim()
+        if (t.isEmpty()) continue
+        out.add(t)
+        if (t.contains('-')) out.add(t.replace('-', ' '))
+    }
+    return ArrayList(out)
+}
+
+internal val SANSKRIT_BIAS_TERMS = arrayListOf(
     "Шримад Бхагаватам", "Бхагавад гита",
     "Шри Чайтанья", "Чайтанья Чаритамрита", "Махабхарата", "Рамаяна",
     "кришна", "рама", "харе кришна", "маха мантра",
@@ -89,7 +113,21 @@ private val SANSKRIT_BIAS_TERMS = arrayListOf(
     "камайе", "иччхами", "сриджами", "арадхйате",
     // частицы и короткие слова из цитат
     "эва", "эвам", "эка", "экам", "эша", "этад", "этат", "этавад", "энам", "эвасадху",
-    "сакшад", "татха", "атха", "адхо"
+    "сакшад", "татха", "атха", "адхо",
+    // Ачарьи
+    "Рамануджачарья", "Мадхвачарья", "Вишнусвами", "Нимбаркачарья",
+    "Валлабхачарья", "Чайтанья Махапрабху", "Нитьянанда Прабху",
+    "Адвайта Ачарья", "Рупа Госвами", "Санатана Госвами",
+    "Джива Госвами", "Рагхунатха дас Госвами", "Гопала Бхатта Госвами",
+    "Рагхунатха Бхатта Госвами", "Кришнадас Кавираджа Госвами",
+    "Нароттама дас Тхакур", "Вишванатха Чакраварти Тхакур",
+    "Баладева Видьябхушана", "Бхактивинода Тхакур",
+    "Бхактисиддханта Сарасвати", "Бхактиведанта Свами Прабхупада",
+    // Праздники
+    "Гаура-пурнима", "Рама-навами", "Акшая-трития", "Чандана-ятра", "Нрисимха-чатурдаши",
+    "Снана-ятра", "Ратха-ятра", "Гуру-пурнима", "Баларама-пурнима", "Джанмаштами", "Нандотсава",
+    "Радхаштами", "Дипавали", "Говардхана-пуджа", "Гита-джаянти", "Васанта-панчами",
+    "Нитьянанда-трайодаши", "Пушья-абхишека", "Ганга-сагара-мела", "Экадаши"
 )
 
 class VoiceRecognizer(
@@ -189,12 +227,13 @@ class VoiceRecognizer(
     }
 
     private fun submitResult(text: String) {
-        heardText = text
+        val normalized = VaishnavaTextNormalizer.normalize(text)
+        heardText = normalized
         submitting = true
         val action = Runnable {
             pendingResult = null
             submitting = false
-            onResult(text)
+            onResult(normalized)
         }
         pendingResult = action
         mainHandler.postDelayed(action, 800)
@@ -234,8 +273,9 @@ class VoiceRecognizer(
                 listening = false
                 recognizing = false
                 if (stoppedByUser) return
-                val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()
-                val merged = listOf(prefixText, text.orEmpty()).filter { it.isNotBlank() }.joinToString(" ").trim()
+                val candidates = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+                val picked = pickBestHypothesis(candidates)
+                val merged = listOf(prefixText, picked).filter { it.isNotBlank() }.joinToString(" ").trim()
                 if (merged.isEmpty()) {
                     errorRes = R.string.voice_no_match
                     return
@@ -306,7 +346,7 @@ class VoiceRecognizer(
             .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
             .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, preferOffline)
         if (Build.VERSION.SDK_INT >= 33) {
-            intent.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, SANSKRIT_BIAS_TERMS)
+            intent.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, buildBiasingStrings())
         }
         listening = true
         rec.startListening(intent)
